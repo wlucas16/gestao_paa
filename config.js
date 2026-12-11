@@ -5,8 +5,8 @@
 // Enquanto estiverem vazias, o sistema roda em Modo Demonstração Local.
 
 window.APP_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: "",
+  SUPABASE_URL: "sb_publishable_G_0NOug1nok1_BYzEdDZVA_lpU8vsTE",
+  SUPABASE_ANON_KEY: "sb_secret_eoB3OY6ex5IszXP5U4OjKA_EFOkasSX",
 
   ADMIN_DEMO: {
     nome: "Administrador Geral GAF",
