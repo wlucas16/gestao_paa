@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body class="bg-slate-50 text-slate-800 antialiased">
 
@@ -86,7 +86,7 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 id="titulo-programa-ativo" class="text-xl font-bold text-slate-900">Painel Consolidado</h2>
-            <p class="text-sm text-slate-500">Acompanhamento físico e financeiro em quilogramas (kg)</p>
+            <p id="subtitulo-programa-ativo" class="text-sm text-slate-500">Acompanhamento físico e financeiro em quilogramas (kg)</p>
           </div>
           <div id="info-tetos-programa" class="text-xs bg-white border border-slate-200 rounded-lg px-3 py-2 text-slate-600"></div>
         </div>
@@ -122,7 +122,7 @@
           </div>
         </div>
 
-        <!-- Gráficos Gerais -->
+        <!-- Gráficos Gerais (Visíveis no Admin e no Modo Visitante) -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="card-panel p-5">
             <h3 class="text-sm font-bold text-slate-800 mb-3">Produtos Solicitados pelos Produtores (kg)</h3>
@@ -132,6 +132,18 @@
             <h3 class="text-sm font-bold text-slate-800 mb-3">Evolução de Entregas por Mês (kg)</h3>
             <div class="h-72"><canvas id="chart-geral-mensal"></canvas></div>
           </div>
+          <div class="card-panel p-5">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Produtores / Entregas por Comunidade</h3>
+            <div class="h-72"><canvas id="chart-geral-comunidades"></canvas></div>
+          </div>
+          <div class="card-panel p-5">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Distribuição por Gênero</h3>
+            <div class="h-72"><canvas id="chart-geral-genero"></canvas></div>
+          </div>
+          <div class="card-panel p-5 lg:col-span-2">
+            <h3 class="text-sm font-bold text-slate-800 mb-3">Orgânico vs. Convencional (Quantidade em kg e Valor R$)</h3>
+            <div class="h-72"><canvas id="chart-geral-organico"></canvas></div>
+          </div>
         </div>
       </section>
 
@@ -140,7 +152,7 @@
         <!-- Lista / Botões de Acesso Rápido -->
         <div id="lista-produtores-view" class="space-y-4 no-print">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <input type="text" id="busca-produtor" placeholder="Buscar produtor por nome ou CPF..."
+            <input type="text" id="busca-produtor" placeholder="Buscar produtor por nome, CPF ou comunidade..."
               class="w-full sm:w-80 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm" />
             <button type="button" id="btn-novo-produtor" class="btn-primary text-sm">+ Cadastrar Produtor</button>
           </div>
@@ -163,6 +175,9 @@
               <button type="button" id="btn-imprimir-projeto" class="bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold px-3.5 py-2 rounded-lg">
                 Imprimir Projeto (A4)
               </button>
+              <button type="button" id="btn-excluir-produtor" class="bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold px-3.5 py-2 rounded-lg">
+                Excluir Produtor
+              </button>
             </div>
           </div>
 
@@ -181,27 +196,90 @@
             </div>
           </div>
 
-          <!-- Container Principal da Ficha (Imprimível) -->
+          <!-- Container Principal da Ficha (Imprimível A4 Estilo Proposta PAA) -->
           <div class="card-panel print-container p-6 space-y-5">
-            <div class="border-b border-slate-200 pb-3 flex justify-between items-start">
+            <!-- Cabeçalho Padrão Tela -->
+            <div class="border-b border-slate-200 pb-3 flex justify-between items-start no-print">
               <div>
                 <p class="text-xs uppercase tracking-wider text-slate-500 font-semibold">Projeto Individual de Venda - PAA</p>
-                <h2 id="ficha-nome" class="text-xl font-bold text-slate-900">Nome do Produtor</h2>
+                <div class="flex items-center gap-2 flex-wrap mt-0.5">
+                  <h2 id="ficha-nome" class="text-xl font-bold text-slate-900">Nome do Produtor</h2>
+                  <span id="ficha-tag-producao" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">Convencional</span>
+                  <span id="ficha-genero-badge" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-800">-</span>
+                </div>
               </div>
               <div class="text-right text-xs text-slate-500">
                 <p id="ficha-programa-label">Programa</p>
+                <p id="ficha-proposta-label" class="font-semibold text-slate-700">Proposta nº -</p>
                 <p id="ficha-data-alteracao">Atualizado em: --/--/----</p>
               </div>
             </div>
 
-            <!-- Dados Cadastrais -->
-            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm bg-slate-50 p-3.5 rounded-lg border border-slate-200">
+            <!-- Cabeçalho e Blocos Oficiais na Impressão A4 (Baseado na Imagem) -->
+            <div class="print-only hidden border-2 border-slate-900">
+              <div class="border-b-2 border-slate-900 p-2 text-center font-bold text-sm uppercase leading-snug">
+                PROJETO DE VENDA DE GÊNEROS ALIMENTÍCIOS DA AGRICULTURA FAMILIAR<br />
+                PARA O PAA MUNICIPAL
+              </div>
+              <div class="border-b-2 border-slate-900 px-3 py-1.5 text-xs font-semibold">
+                Proposta nº <span id="print-numero-proposta">-</span>
+              </div>
+              <div class="border-b-2 border-slate-900 py-1 text-center font-bold text-xs uppercase bg-slate-100">
+                I – IDENTIFICAÇÃO DO FORNECEDOR
+              </div>
+              <table class="w-full text-xs border-collapse">
+                <tbody>
+                  <tr>
+                    <td class="border border-slate-900 p-1.5 w-1/3 font-semibold">1. Proponente</td>
+                    <td colspan="2" class="border border-slate-900 p-1.5 font-bold" id="print-1-proponente">-</td>
+                  </tr>
+                  <tr>
+                    <td class="border border-slate-900 p-1.5 font-semibold">2. CPF</td>
+                    <td class="border border-slate-900 p-1.5 font-semibold">3. Localização</td>
+                    <td class="border border-slate-900 p-1.5 font-semibold">4. Município</td>
+                  </tr>
+                  <tr>
+                    <td class="border border-slate-900 p-1.5 text-center" id="print-2-cpf">-</td>
+                    <td class="border border-slate-900 p-1.5 text-center" id="print-3-localizacao">-</td>
+                    <td class="border border-slate-900 p-1.5 text-center" id="print-4-municipio">-</td>
+                  </tr>
+                  <tr>
+                    <td class="border border-slate-900 p-1.5 font-semibold">5. Nº CAF</td>
+                    <td class="border border-slate-900 p-1.5 font-semibold">6. Nº Inscrição Estadual</td>
+                    <td class="border border-slate-900 p-1.5 font-semibold">7. Telefone</td>
+                  </tr>
+                  <tr>
+                    <td class="border border-slate-900 p-1.5 text-center" id="print-5-caf">-</td>
+                    <td class="border border-slate-900 p-1.5 text-center" id="print-6-ie">-</td>
+                    <td class="border border-slate-900 p-1.5 text-center" id="print-7-telefone">-</td>
+                  </tr>
+                  <tr>
+                    <td class="border border-slate-900 p-1.5 font-semibold">8. Banco:</td>
+                    <td class="border border-slate-900 p-1.5 font-semibold">9. Nº Agência</td>
+                    <td class="border border-slate-900 p-1.5 font-semibold">10. Nº Conta Corrente</td>
+                  </tr>
+                  <tr>
+                    <td class="border border-slate-900 p-1.5 font-bold" id="print-8-banco">-</td>
+                    <td class="border border-slate-900 p-1.5 text-center" id="print-9-agencia">-</td>
+                    <td class="border border-slate-900 p-1.5 text-center" id="print-10-conta">-</td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="border-t-2 border-b-2 border-slate-900 py-1 text-center font-bold text-xs uppercase bg-slate-100">
+                II – RELAÇÃO DE PRODUTOS
+              </div>
+            </div>
+
+            <!-- Dados Cadastrais na Tela -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm bg-slate-50 p-3.5 rounded-lg border border-slate-200 no-print">
               <div><span class="text-xs text-slate-500 block">CPF</span><strong id="ficha-cpf">-</strong></div>
               <div><span class="text-xs text-slate-500 block">CAF</span><strong id="ficha-caf">-</strong></div>
               <div><span class="text-xs text-slate-500 block">Inscrição Estadual</span><strong id="ficha-ie">-</strong></div>
               <div><span class="text-xs text-slate-500 block">Telefone</span><strong id="ficha-telefone">-</strong></div>
-              <div class="col-span-2"><span class="text-xs text-slate-500 block">Localidade / Assentamento</span><strong id="ficha-localidade">-</strong></div>
-              <div class="col-span-2"><span class="text-xs text-slate-500 block">Município</span><strong id="ficha-municipio">-</strong></div>
+              <div><span class="text-xs text-slate-500 block">Localidade / Comunidade</span><strong id="ficha-localidade">-</strong></div>
+              <div><span class="text-xs text-slate-500 block">Município</span><strong id="ficha-municipio">-</strong></div>
+              <div><span class="text-xs text-slate-500 block">Banco / Agência</span><strong id="ficha-banco">-</strong></div>
+              <div><span class="text-xs text-slate-500 block">Conta Corrente</span><strong id="ficha-conta">-</strong></div>
             </div>
 
             <!-- Resumo Financeiro Individual (Oculto na impressão) -->
@@ -225,21 +303,24 @@
               <table class="w-full text-sm text-left border-collapse">
                 <thead>
                   <tr class="bg-slate-100 text-slate-700 border-b border-slate-300">
-                    <th class="p-2.5">Produto</th>
-                    <th class="p-2.5 text-right">Preço/kg</th>
-                    <th class="p-2.5 text-right">Qtd. Projeto (kg)</th>
+                    <th class="p-2.5">1. Produto</th>
+                    <th class="p-2.5 no-print">Tipo</th>
+                    <th class="p-2.5 text-right">Preço</th>
+                    <th class="p-2.5 text-right">2. Quantidade (kg)</th>
                     <th class="p-2.5 text-right hide-on-print">Já Entregue (kg)</th>
                     <th class="p-2.5 text-right hide-on-print">Saldo Restante (kg)</th>
-                    <th class="p-2.5 text-right">Valor Total</th>
+                    <th class="p-2.5 text-right">3. Total</th>
+                    <th class="p-2.5 print-only hidden">4. Periodicidade de entrega</th>
                     <th class="p-2.5 text-center no-print">Ações</th>
                   </tr>
                 </thead>
                 <tbody id="tabela-itens-produtor" class="divide-y divide-slate-200"></tbody>
                 <tfoot>
                   <tr class="font-bold bg-slate-50 border-t-2 border-slate-300">
-                    <td colspan="5" class="p-2.5 text-right hide-on-print">Total do Projeto:</td>
+                    <td colspan="6" class="p-2.5 text-right hide-on-print">Total do Projeto:</td>
                     <td colspan="3" class="p-2.5 text-right print-only hidden">Total do Projeto:</td>
                     <td id="ficha-tabela-total" class="p-2.5 text-right">R$ 0,00</td>
+                    <td class="print-only hidden"></td>
                     <td class="no-print"></td>
                   </tr>
                 </tfoot>
@@ -247,9 +328,9 @@
             </div>
 
             <!-- Campos de Assinatura (Visível apenas na impressão A4) -->
-            <div class="print-only hidden pt-12 space-y-8">
-              <p class="text-xs text-slate-600">
-                Declaro estar de acordo com os itens, quantidades em quilogramas (kg) e valores atualizados neste projeto na data de <strong id="print-data-assinatura"></strong>.
+            <div class="print-only hidden pt-10 space-y-6">
+              <p class="text-xs text-slate-700">
+                Declaro estar de acordo com os itens, quantidades em quilogramas (kg) e valores constantes neste projeto na data de <strong id="print-data-assinatura"></strong>.
               </p>
               <div class="grid grid-cols-2 gap-12 pt-8 text-center text-xs">
                 <div class="border-t border-slate-800 pt-2">
@@ -261,6 +342,26 @@
                   <p>Carimbo e Assinatura</p>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- Histórico de Entregas do Produtor (Logo após o projeto e antes dos gráficos) -->
+          <div id="box-historico-entregas" class="card-panel p-5 space-y-3 no-print">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-800">Histórico de Entregas do Produtor</h3>
+              <span id="contador-historico-entregas" class="text-xs text-slate-500">0 registro(s)</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th class="p-2.5">Data</th>
+                    <th class="p-2.5">Produto</th>
+                    <th class="p-2.5 text-right">Quantidade</th>
+                  </tr>
+                </thead>
+                <tbody id="tabela-historico-entregas" class="divide-y divide-slate-200"></tbody>
+              </table>
             </div>
           </div>
 
@@ -282,11 +383,15 @@
       <section id="tab-catalogo" class="hidden space-y-4 no-print">
         <div class="card-panel p-5">
           <h2 class="text-lg font-bold text-slate-900 mb-1">Catálogo de Produtos do Programa (Preço por kg)</h2>
-          <p class="text-xs text-slate-500 mb-4">Cadastre os produtos e preços de referência antes de montar os projetos dos produtores.</p>
+          <p class="text-xs text-slate-500 mb-4">Cadastre os produtos, tipo de produção (Convencional ou Orgânico) e preço por kg antes de montar os projetos.</p>
 
-          <form id="form-catalogo" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
-            <input type="text" id="cat-nome" required placeholder="Nome do produto (ex: Mandioca descascada)"
+          <form id="form-catalogo" class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-6">
+            <input type="text" id="cat-nome" required placeholder="Produto (ex: Mandioca descascada)"
               class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <select id="cat-tipo" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+              <option value="Convencional">Convencional</option>
+              <option value="Orgânico">Orgânico</option>
+            </select>
             <input type="number" id="cat-preco" step="0.01" min="0.01" required placeholder="Preço por kg (R$)"
               class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
             <button type="submit" class="btn-primary text-sm">Adicionar ao Catálogo</button>
@@ -296,6 +401,7 @@
             <thead>
               <tr class="bg-slate-100 border-b border-slate-200">
                 <th class="p-2.5">Produto</th>
+                <th class="p-2.5">Tipo</th>
                 <th class="p-2.5 text-right">Preço Unitário (kg)</th>
                 <th class="p-2.5 text-center">Ação</th>
               </tr>
@@ -370,6 +476,7 @@
       </div>
       <form id="form-novo-programa" class="space-y-3">
         <input type="text" id="prog-nome" required placeholder="Nome do Programa (ex: PAA 2027)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input type="text" id="prog-proposta" required placeholder="Número da Proposta (ex: 02578-DS-05616-2026-5002704)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
         <input type="number" id="prog-teto-geral" step="0.01" value="500000" required placeholder="Teto Geral (R$)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
         <input type="number" id="prog-teto-produtor" step="0.01" value="7500" required placeholder="Teto por Produtor (R$)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
         <button type="submit" class="btn-primary w-full text-sm">Criar Programa</button>
@@ -385,13 +492,24 @@
         <button type="button" class="fechar-modal text-slate-500">&times;</button>
       </div>
       <form id="form-novo-produtor" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <input type="text" id="p-nome" required placeholder="Nome Completo" class="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input type="text" id="p-nome" required placeholder="Nome Completo (1. Proponente)" class="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
         <input type="text" id="p-cpf" required placeholder="CPF" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input type="text" id="p-caf" placeholder="Número CAF" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input type="text" id="p-ie" placeholder="Inscrição Estadual" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input type="text" id="p-telefone" placeholder="Telefone" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-        <input type="text" id="p-localidade" placeholder="Localidade / Assentamento" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <select id="p-genero" required class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+          <option value="Masculino">Gênero: Masculino</option>
+          <option value="Feminino">Gênero: Feminino</option>
+        </select>
+        <input type="text" id="p-caf" placeholder="Nº CAF" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input type="text" id="p-ie" placeholder="Nº Inscrição Estadual" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input type="text" id="p-localidade" required placeholder="Localização / Comunidade" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
         <input type="text" id="p-municipio" value="Campo Grande" placeholder="Município" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input type="text" id="p-telefone" placeholder="Telefone" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <select id="p-tipo-producao" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+          <option value="Convencional">Produção: Convencional</option>
+          <option value="Orgânico">Produção: Orgânico</option>
+        </select>
+        <input type="text" id="p-banco" placeholder="Banco (ex: Banco do Brasil)" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input type="text" id="p-agencia" placeholder="Nº Agência" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        <input type="text" id="p-conta" placeholder="Nº Conta Corrente" class="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
         <button type="submit" class="sm:col-span-2 btn-primary text-sm">Salvar Produtor</button>
       </form>
     </div>
@@ -419,6 +537,10 @@
             <input type="number" id="item-qtd" step="0.01" min="0.01" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
           </div>
         </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Periodicidade de Entrega (Impressão)</label>
+          <input type="text" id="item-periodicidade" value="outubro a abril" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+        </div>
         <p id="item-preview-total" class="text-xs font-semibold text-teal-700">Subtotal do item: R$ 0,00</p>
         <button type="submit" class="btn-primary w-full text-sm">Adicionar ao Projeto</button>
       </form>
@@ -445,8 +567,8 @@
     </div>
   </div>
 
-  <script src="./config.js"></script>
-  <script src="./database.js"></script>
-  <script src="./app.js"></script>
+  <script src="./js/config.js"></script>
+  <script src="./js/database.js"></script>
+  <script src="./js/app.js"></script>
 </body>
 </html>
