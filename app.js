@@ -3,7 +3,7 @@
 // ============================================================================
 
 const state = {
-  usuario: null, // null = não logado | { role: 'visitante' } | { role: 'admin'|'operador', ... }
+  usuario: null,
   programas: [],
   programaAtivo: null,
   catalogo: [],
@@ -17,6 +17,33 @@ const state = {
 
 const fmtBRL = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const fmtKg = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kg";
+const fmtDataBR = (iso) => {
+  if (!iso) return "-";
+  const partes = String(iso).slice(0, 10).split("-");
+  return partes.length === 3 ? `${partes[2]}/${partes[1]}/${partes[0]}` : iso;
+};
+
+// Abrevia nomes de produtos nos gráficos consolidados (ex: Mandioca Descascada -> Mand. Desc.)
+function abreviarProduto(nome) {
+  if (!nome) return "";
+  const mapaDireto = {
+    "mandioca descascada": "Mand. Desc.",
+    "alface crespa": "Alf. Crespa",
+    "abóbora cabotiá": "Abób. Cabotiá",
+    "tomate cereja": "Tom. Cereja"
+  };
+  const chave = nome.trim().toLowerCase();
+  if (mapaDireto[chave]) return mapaDireto[chave];
+  if (nome.length <= 14) return nome;
+
+  return nome
+    .split(/\s+/)
+    .map((palavra, idx) => {
+      if (idx === 0) return palavra.length > 5 ? palavra.slice(0, 4) + "." : palavra;
+      return palavra.length > 4 ? palavra.slice(0, 4) + "." : palavra;
+    })
+    .join(" ");
+}
 
 document.addEventListener("DOMContentLoaded", () => {
   const badge = document.getElementById("badge-conexao");
@@ -29,7 +56,6 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 function bindEvents() {
-  // Login & Visitante
   document.getElementById("btn-preencher-demo").addEventListener("click", () => {
     document.getElementById("login-email").value = window.APP_CONFIG.ADMIN_DEMO.email;
     document.getElementById("login-senha").value = window.APP_CONFIG.ADMIN_DEMO.senha;
@@ -57,7 +83,6 @@ function bindEvents() {
     document.getElementById("tela-login").classList.remove("hidden");
   });
 
-  // Recuperar Senha
   document.getElementById("btn-abrir-recuperar").addEventListener("click", () => {
     document.getElementById("modal-recuperar").classList.remove("hidden");
   });
@@ -81,14 +106,15 @@ function bindEvents() {
     alert("Texto copiado para a área de transferência!");
   });
 
-  // Navegação Abas
   document.querySelectorAll(".nav-tab").forEach((btn) => {
     btn.addEventListener("click", () => ativarAba(btn.dataset.tab));
   });
 
-  // Programas
   document.getElementById("select-programa").addEventListener("change", async (e) => {
     state.programaAtivo = state.programas.find((p) => p.id === e.target.value);
+    state.produtorSelecionadoId = null;
+    document.getElementById("ficha-produtor-view").classList.add("hidden");
+    document.getElementById("lista-produtores-view").classList.remove("hidden");
     await recarregarTudo();
   });
 
@@ -100,26 +126,27 @@ function bindEvents() {
     e.preventDefault();
     const novo = await window.dbService.criarPrograma({
       nome: document.getElementById("prog-nome").value.trim(),
+      numero_proposta: document.getElementById("prog-proposta").value.trim(),
       teto_geral: Number(document.getElementById("prog-teto-geral").value),
       teto_produtor: Number(document.getElementById("prog-teto-produtor").value)
     });
+    e.target.reset();
     fecharModais();
     await carregarProgramas(novo.id);
   });
 
-  // Catálogo
   document.getElementById("form-catalogo").addEventListener("submit", async (e) => {
     e.preventDefault();
     await window.dbService.adicionarCatalogo({
       programa_id: state.programaAtivo.id,
       nome: document.getElementById("cat-nome").value.trim(),
+      tipo_producao: document.getElementById("cat-tipo").value,
       preco_kg: Number(document.getElementById("cat-preco").value)
     });
     e.target.reset();
     await recarregarTudo();
   });
 
-  // Usuários (Admin)
   document.getElementById("form-usuario").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
@@ -140,7 +167,6 @@ function bindEvents() {
     }
   });
 
-  // Produtores
   document.getElementById("busca-produtor").addEventListener("input", renderListaProdutores);
   document.getElementById("btn-novo-produtor").addEventListener("click", () => {
     document.getElementById("modal-produtor").classList.remove("hidden");
@@ -151,15 +177,32 @@ function bindEvents() {
     await window.dbService.criarProdutor({
       programa_id: state.programaAtivo.id,
       nome: document.getElementById("p-nome").value.trim(),
+      genero: document.getElementById("p-genero").value,
+      tipo_producao: document.getElementById("p-tipo-producao").value,
       cpf: document.getElementById("p-cpf").value.trim(),
       caf: document.getElementById("p-caf").value.trim(),
       inscricao_estadual: document.getElementById("p-ie").value.trim(),
-      telefone: document.getElementById("p-telefone").value.trim(),
       localidade: document.getElementById("p-localidade").value.trim(),
-      municipio: document.getElementById("p-municipio").value.trim()
+      municipio: document.getElementById("p-municipio").value.trim(),
+      telefone: document.getElementById("p-telefone").value.trim(),
+      banco: document.getElementById("p-banco").value.trim(),
+      agencia: document.getElementById("p-agencia").value.trim(),
+      conta: document.getElementById("p-conta").value.trim()
     });
     e.target.reset();
     fecharModais();
+    await recarregarTudo();
+  });
+
+  document.getElementById("btn-excluir-produtor").addEventListener("click", async () => {
+    const prod = state.produtores.find((p) => p.id === state.produtorSelecionadoId);
+    if (!prod) return;
+    if (!confirm(`Tem certeza que deseja excluir o produtor "${prod.nome}" e todos os itens/entregas vinculados?`)) return;
+
+    await window.dbService.excluirProdutor(prod.id);
+    state.produtorSelecionadoId = null;
+    document.getElementById("ficha-produtor-view").classList.add("hidden");
+    document.getElementById("lista-produtores-view").classList.remove("hidden");
     await recarregarTudo();
   });
 
@@ -169,7 +212,6 @@ function bindEvents() {
     document.getElementById("lista-produtores-view").classList.remove("hidden");
   });
 
-  // Incluir Produto no Projeto
   document.getElementById("btn-abrir-novo-item").addEventListener("click", () => {
     if (!state.catalogo.length) {
       alert("Cadastre primeiro os produtos e preços na aba 'Catálogo (kg)'.");
@@ -177,7 +219,7 @@ function bindEvents() {
     }
     const sel = document.getElementById("item-catalogo-select");
     sel.innerHTML = state.catalogo
-      .map((c) => `<option value="${c.id}" data-preco="${c.preco_kg}">${c.nome} (${fmtBRL(c.preco_kg)}/kg)</option>`)
+      .map((c) => `<option value="${c.id}" data-preco="${c.preco_kg}">${c.nome} [${c.tipo_producao || "Convencional"}] (${fmtBRL(c.preco_kg)}/kg)</option>`)
       .join("");
     atualizarPrecoCatalogoModal();
     document.getElementById("modal-item").classList.remove("hidden");
@@ -212,8 +254,10 @@ function bindEvents() {
       produtor_id: state.produtorSelecionadoId,
       programa_id: state.programaAtivo.id,
       produto: catItem.nome,
+      tipo_producao: catItem.tipo_producao || "Convencional",
       preco_unitario: catItem.preco_kg,
-      qtd_contratada: qtd
+      qtd_contratada: qtd,
+      periodicidade: document.getElementById("item-periodicidade").value.trim() || "outubro a abril"
     });
 
     state.alteracaoPendente = true;
@@ -222,7 +266,6 @@ function bindEvents() {
     await recarregarTudo();
   });
 
-  // Registrar Entrega
   document.getElementById("btn-abrir-entrega").addEventListener("click", () => {
     const itensProd = state.itens.filter((i) => i.produtor_id === state.produtorSelecionadoId);
     document.getElementById("entrega-data").value = new Date().toISOString().slice(0, 10);
@@ -234,7 +277,7 @@ function bindEvents() {
         return `
           <div class="flex items-center justify-between gap-3 border border-slate-200 rounded-lg p-2.5 text-sm">
             <div>
-              <p class="font-semibold">${item.produto}</p>
+              <p class="font-semibold">${item.produto} <span class="text-xs font-normal text-slate-500">(${item.tipo_producao || "Convencional"})</span></p>
               <p class="text-xs text-slate-500">Saldo disponível: ${fmtKg(saldo)}</p>
             </div>
             <input type="number" step="0.01" min="0" max="${saldo}" data-item-id="${item.id}" placeholder="0,00 kg"
@@ -268,6 +311,7 @@ function bindEvents() {
           produtor_id: state.produtorSelecionadoId,
           item_id: item.id,
           produto: item.produto,
+          tipo_producao: item.tipo_producao || "Convencional",
           data_entrega: dataEntrega,
           qtd_entregue: qtd,
           valor_total: qtd * item.preco_unitario
@@ -285,7 +329,6 @@ function bindEvents() {
     await recarregarTudo();
   });
 
-  // Salvar Alterações e Imprimir A4
   document.getElementById("btn-salvar-alteracoes").addEventListener("click", () => {
     state.alteracaoPendente = false;
     document.getElementById("banner-alteracao").classList.add("hidden");
@@ -295,6 +338,20 @@ function bindEvents() {
   const dispararImpressao = () => {
     const hoje = new Date().toLocaleDateString("pt-BR");
     const prod = state.produtores.find((p) => p.id === state.produtorSelecionadoId);
+    if (!prod) return;
+
+    document.getElementById("print-numero-proposta").textContent = state.programaAtivo.numero_proposta || "-";
+    document.getElementById("print-1-proponente").textContent = prod.nome || "-";
+    document.getElementById("print-2-cpf").textContent = prod.cpf || "-";
+    document.getElementById("print-3-localizacao").textContent = prod.localidade || "-";
+    document.getElementById("print-4-municipio").textContent = prod.municipio || "-";
+    document.getElementById("print-5-caf").textContent = prod.caf || "-";
+    document.getElementById("print-6-ie").textContent = prod.inscricao_estadual || "-";
+    document.getElementById("print-7-telefone").textContent = prod.telefone || "-";
+    document.getElementById("print-8-banco").textContent = prod.banco || "-";
+    document.getElementById("print-9-agencia").textContent = prod.agencia || "-";
+    document.getElementById("print-10-conta").textContent = prod.conta || "-";
+
     document.getElementById("print-data-assinatura").textContent = hoje;
     document.getElementById("print-nome-produtor").textContent = prod.nome;
     document.getElementById("print-cpf-produtor").textContent = prod.cpf;
@@ -304,7 +361,6 @@ function bindEvents() {
   document.getElementById("btn-imprimir-projeto").addEventListener("click", dispararImpressao);
   document.getElementById("btn-imprimir-pos-alteracao").addEventListener("click", dispararImpressao);
 
-  // Fechar modais
   document.querySelectorAll(".fechar-modal").forEach((b) => b.addEventListener("click", fecharModais));
 }
 
@@ -370,6 +426,8 @@ async function recarregarTudo() {
 function renderPainelGeral() {
   const prog = state.programaAtivo;
   document.getElementById("titulo-programa-ativo").textContent = `Painel Consolidado — ${prog.nome}`;
+  document.getElementById("subtitulo-programa-ativo").textContent =
+    `Proposta nº ${prog.numero_proposta || "-"} • Acompanhamento físico e financeiro em quilogramas (kg)`;
   document.getElementById("info-tetos-programa").textContent =
     `Teto Geral: ${fmtBRL(prog.teto_geral)} | Teto Individual: ${fmtBRL(prog.teto_produtor)}`;
 
@@ -385,15 +443,15 @@ function renderPainelGeral() {
   document.getElementById("texto-financeiro-geral").textContent = `${fmtBRL(totalContratadoR$)} / ${fmtBRL(prog.teto_geral)} (${pct.toFixed(1)}%)`;
   document.getElementById("barra-financeiro-geral").style.width = `${pct}%`;
 
-  // Gráfico Geral 1: Produtos Solicitados (kg)
+  // 1. Gráfico Geral: Produtos Solicitados (kg) com nomes abreviados
   const porProduto = {};
   state.itens.forEach((i) => {
-    porProduto[i.produto] = (porProduto[i.produto] || 0) + Number(i.qtd_contratada);
+    const label = abreviarProduto(i.produto);
+    porProduto[label] = (porProduto[label] || 0) + Number(i.qtd_contratada);
   });
-
   renderChart("chart-geral-produtos", "bar", Object.keys(porProduto), Object.values(porProduto), "Quantidade Contratada (kg)", "#0f766e");
 
-  // Gráfico Geral 2: Evolução Mensal (kg)
+  // 2. Gráfico Geral: Evolução Mensal (kg)
   const porMes = {};
   state.entregas.forEach((e) => {
     const mes = e.data_entrega.slice(0, 7);
@@ -401,12 +459,88 @@ function renderPainelGeral() {
   });
   const mesesOrdenados = Object.keys(porMes).sort();
   renderChart("chart-geral-mensal", "line", mesesOrdenados, mesesOrdenados.map((m) => porMes[m]), "Peso Entregue por Mês (kg)", "#059669");
+
+  // 3. Gráfico Geral: Comunidades (peso entregue em kg por localidade)
+  const mapaProdComunidade = {};
+  state.produtores.forEach((p) => {
+    mapaProdComunidade[p.id] = p.localidade || "Não informada";
+  });
+  const porComunidade = {};
+  state.produtores.forEach((p) => {
+    const com = p.localidade || "Não informada";
+    if (!(com in porComunidade)) porComunidade[com] = 0;
+  });
+  state.entregas.forEach((e) => {
+    const com = mapaProdComunidade[e.produtor_id] || "Não informada";
+    porComunidade[com] = (porComunidade[com] || 0) + Number(e.qtd_entregue);
+  });
+  renderChart(
+    "chart-geral-comunidades",
+    "bar",
+    Object.keys(porComunidade),
+    Object.values(porComunidade),
+    "Peso Entregue por Comunidade (kg)",
+    "#0284c7"
+  );
+
+  // 4. Gráfico Geral: Gênero (Masculino e Feminino)
+  const contGenero = { Masculino: 0, Feminino: 0 };
+  state.produtores.forEach((p) => {
+    const g = p.genero === "Feminino" ? "Feminino" : "Masculino";
+    contGenero[g] = (contGenero[g] || 0) + 1;
+  });
+  renderChart(
+    "chart-geral-genero",
+    "doughnut",
+    ["Masculino", "Feminino"],
+    [contGenero.Masculino, contGenero.Feminino],
+    "Produtores por Gênero",
+    ["#0284c7", "#db2777"]
+  );
+
+  // 5. Gráfico Geral: Orgânico vs. Convencional (kg e valor em R$ discriminados)
+  const resumoTipo = {
+    Convencional: { kg: 0, valor: 0 },
+    "Orgânico": { kg: 0, valor: 0 }
+  };
+  state.itens.forEach((i) => {
+    const tipo = i.tipo_producao === "Orgânico" ? "Orgânico" : "Convencional";
+    resumoTipo[tipo].kg += Number(i.qtd_contratada);
+    resumoTipo[tipo].valor += Number(i.qtd_contratada) * Number(i.preco_unitario);
+  });
+
+  const ctxOrg = document.getElementById("chart-geral-organico");
+  if (ctxOrg) {
+    if (state.charts["chart-geral-organico"]) state.charts["chart-geral-organico"].destroy();
+    state.charts["chart-geral-organico"] = new Chart(ctxOrg, {
+      type: "bar",
+      data: {
+        labels: ["Convencional", "Orgânico"],
+        datasets: [
+          {
+            label: "Quantidade Total (kg)",
+            data: [resumoTipo["Convencional"].kg, resumoTipo["Orgânico"].kg],
+            backgroundColor: "#0f766e"
+          },
+          {
+            label: "Valor Total (R$)",
+            data: [resumoTipo["Convencional"].valor, resumoTipo["Orgânico"].valor],
+            backgroundColor: "#d97706"
+          }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
 }
 
 function renderListaProdutores() {
   const termo = document.getElementById("busca-produtor").value.toLowerCase();
   const filtrados = state.produtores.filter(
-    (p) => p.nome.toLowerCase().includes(termo) || (p.cpf && p.cpf.includes(termo))
+    (p) =>
+      p.nome.toLowerCase().includes(termo) ||
+      (p.cpf && p.cpf.includes(termo)) ||
+      (p.localidade && p.localidade.toLowerCase().includes(termo))
   );
 
   const grid = document.getElementById("grid-botoes-produtores");
@@ -416,12 +550,19 @@ function renderListaProdutores() {
       const valContrato = itensP.reduce((acc, i) => acc + i.preco_unitario * i.qtd_contratada, 0);
       const valEntregue = itensP.reduce((acc, i) => acc + i.preco_unitario * i.qtd_entregue, 0);
       const pct = valContrato > 0 ? ((valEntregue / valContrato) * 100).toFixed(0) : 0;
+      const tipoBadge =
+        p.tipo_producao === "Orgânico"
+          ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Orgânico</span>`
+          : `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Convencional</span>`;
 
       return `
         <button type="button" onclick="abrirFichaProdutor('${p.id}')"
           class="card-panel p-4 text-left hover:border-teal-600 transition space-y-1.5">
-          <p class="font-bold text-slate-900 truncate">${p.nome}</p>
-          <p class="text-xs text-slate-500">CPF: ${p.cpf}</p>
+          <div class="flex items-start justify-between gap-2">
+            <p class="font-bold text-slate-900 truncate">${p.nome}</p>
+            ${tipoBadge}
+          </div>
+          <p class="text-xs text-slate-500 truncate">${p.localidade || "-"} • ${p.genero || "-"}</p>
           <div class="flex justify-between text-xs pt-1 border-t border-slate-100">
             <span class="font-medium text-slate-700">${fmtBRL(valContrato)}</span>
             <span class="font-bold text-teal-700">${pct}% entregue</span>
@@ -441,15 +582,28 @@ window.abrirFichaProdutor = function (produtorId) {
   document.getElementById("ficha-produtor-view").classList.remove("hidden");
   document.getElementById("banner-alteracao").classList.toggle("hidden", !state.alteracaoPendente);
 
+  const tipoProd = prod.tipo_producao === "Orgânico" ? "Orgânico" : "Convencional";
+  const tagEl = document.getElementById("ficha-tag-producao");
+  tagEl.textContent = tipoProd;
+  tagEl.className =
+    tipoProd === "Orgânico"
+      ? "text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800"
+      : "text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700";
+
+  document.getElementById("ficha-genero-badge").textContent = prod.genero || "-";
   document.getElementById("ficha-nome").textContent = prod.nome;
   document.getElementById("ficha-programa-label").textContent = state.programaAtivo.nome;
-  document.getElementById("ficha-data-alteracao").textContent = `Atualizado em: ${new Date().toLocaleDateString("pt-BR")}`;
+  document.getElementById("ficha-proposta-label").textContent = `Proposta nº ${state.programaAtivo.numero_proposta || "-"}`;
+  document.getElementById("ficha-data-alteracao").textContent = `Atualizado em: ${fmtDataBR(prod.data_ultima_alteracao || new Date())}`;
+
   document.getElementById("ficha-cpf").textContent = prod.cpf || "-";
   document.getElementById("ficha-caf").textContent = prod.caf || "-";
   document.getElementById("ficha-ie").textContent = prod.inscricao_estadual || "-";
   document.getElementById("ficha-telefone").textContent = prod.telefone || "-";
   document.getElementById("ficha-localidade").textContent = prod.localidade || "-";
   document.getElementById("ficha-municipio").textContent = prod.municipio || "-";
+  document.getElementById("ficha-banco").textContent = `${prod.banco || "-"} / Ag: ${prod.agencia || "-"}`;
+  document.getElementById("ficha-conta").textContent = prod.conta || "-";
 
   const itensP = state.itens.filter((i) => i.produtor_id === prod.id);
   const valContrato = itensP.reduce((acc, i) => acc + i.preco_unitario * i.qtd_contratada, 0);
@@ -466,14 +620,22 @@ window.abrirFichaProdutor = function (produtorId) {
     .map((item) => {
       const saldo = Math.max(0, item.qtd_contratada - item.qtd_entregue);
       const totalItem = item.preco_unitario * item.qtd_contratada;
+      const tipoItem = item.tipo_producao || tipoProd;
+      const badgeItem =
+        tipoItem === "Orgânico"
+          ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Orgânico</span>`
+          : `<span class="text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-600">Convencional</span>`;
+
       return `
         <tr>
           <td class="p-2.5 font-medium">${item.produto}</td>
+          <td class="p-2.5 no-print">${badgeItem}</td>
           <td class="p-2.5 text-right">${fmtBRL(item.preco_unitario)}</td>
-          <td class="p-2.5 text-right">${fmtKg(item.qtd_contratada)}</td>
+          <td class="p-2.5 text-right">${Number(item.qtd_contratada).toLocaleString("pt-BR")}</td>
           <td class="p-2.5 text-right hide-on-print text-emerald-700 font-medium">${fmtKg(item.qtd_entregue)}</td>
           <td class="p-2.5 text-right hide-on-print">${fmtKg(saldo)}</td>
           <td class="p-2.5 text-right font-semibold">${fmtBRL(totalItem)}</td>
+          <td class="p-2.5 print-only hidden font-semibold">${item.periodicidade || "outubro a abril"}</td>
           <td class="p-2.5 text-center no-print">
             <button type="button" onclick="alterarItemProjeto('${item.id}')"
               class="text-xs font-semibold text-amber-700 hover:underline">
@@ -485,17 +647,37 @@ window.abrirFichaProdutor = function (produtorId) {
     })
     .join("");
 
+  // Histórico de Entregas do Produtor (Data, Produto, Quantidade)
+  const entProd = state.entregas
+    .filter((e) => e.produtor_id === prod.id)
+    .sort((a, b) => String(b.data_entrega).localeCompare(String(a.data_entrega)));
+
+  document.getElementById("contador-historico-entregas").textContent = `${entProd.length} registro(s)`;
+  const tbodyHist = document.getElementById("tabela-historico-entregas");
+  tbodyHist.innerHTML = entProd.length
+    ? entProd
+        .map(
+          (ent) => `
+        <tr>
+          <td class="p-2.5">${fmtDataBR(ent.data_entrega)}</td>
+          <td class="p-2.5 font-medium">${ent.produto}</td>
+          <td class="p-2.5 text-right font-semibold text-emerald-700">${fmtKg(ent.qtd_entregue)}</td>
+        </tr>
+      `
+        )
+        .join("")
+    : `<tr><td colspan="3" class="p-4 text-center text-slate-400">Nenhuma entrega registrada até o momento.</td></tr>`;
+
   // Gráficos Individuais
   renderChart(
     "chart-produtor-produtos",
     "doughnut",
-    itensP.map((i) => i.produto),
+    itensP.map((i) => abreviarProduto(i.produto)),
     itensP.map((i) => i.qtd_contratada),
     "Quantidade Contratada (kg)",
     ["#0f766e", "#0284c7", "#d97706", "#059669", "#7c3aed"]
   );
 
-  const entProd = state.entregas.filter((e) => e.produtor_id === prod.id);
   const porMes = {};
   entProd.forEach((e) => {
     const m = e.data_entrega.slice(0, 7);
@@ -505,7 +687,6 @@ window.abrirFichaProdutor = function (produtorId) {
   renderChart("chart-produtor-mensal", "bar", meses, meses.map((m) => porMes[m]), "Entregas por Mês (kg)", "#0f766e");
 };
 
-// Trava Inteligente de Alteração de Produto
 window.alterarItemProjeto = async function (itemId) {
   const item = state.itens.find((i) => i.id === itemId);
   if (!item) return;
@@ -541,6 +722,7 @@ function renderCatalogo() {
       (c) => `
       <tr>
         <td class="p-2.5 font-medium">${c.nome}</td>
+        <td class="p-2.5">${c.tipo_producao || "Convencional"}</td>
         <td class="p-2.5 text-right">${fmtBRL(c.preco_kg)}</td>
         <td class="p-2.5 text-center">
           <button type="button" onclick="excluirCatalogo('${c.id}')" class="text-xs text-rose-600 hover:underline">Excluir</button>
