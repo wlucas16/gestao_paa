@@ -1,0 +1,89 @@
+:root {
+  --bg-page: #f8fafc;
+  --surface: #ffffff;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --accent: #0f766e;
+  --accent-dark: #115e59;
+  --border: #e2e8f0;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+.card-panel {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+.btn-primary {
+  background-color: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  transition: background-color 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background-color: var(--accent-dark);
+}
+
+/* ================= REGRAS DE IMPRESSÃO A4 ================= */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print,
+  header,
+  nav,
+  button,
+  .modal {
+    display: none !important;
+  }
+
+  /* Oculta colunas de Qtd Entregue e Saldo Restante na impressão */
+  .hide-on-print {
+    display: none !important;
+  }
+
+  /* Exibe cabeçalhos e assinaturas exclusivos da folha A4 */
+  .print-only {
+    display: block !important;
+  }
+
+  td.print-only,
+  th.print-only {
+    display: table-cell !important;
+  }
+
+  .print-container {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10.5pt;
+  }
+
+  th,
+  td {
+    border: 1px solid #334155 !important;
+    padding: 6px 8px !important;
+  }
+}
