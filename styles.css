@@ -12,6 +12,13 @@
   box-sizing: border-box;
 }
 
+/* Painel / barra superior sempre fixa no topo ao rolar */
+.header-fixo {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+}
+
 .card-panel {
   background-color: var(--surface);
   border: 1px solid var(--border);
@@ -53,12 +60,10 @@
     display: none !important;
   }
 
-  /* Oculta colunas de Já Entregue e Saldo Restante na impressão */
   .hide-on-print {
     display: none !important;
   }
 
-  /* Exibe cabeçalhos, blocos da proposta e assinaturas exclusivos da folha A4 */
   .print-only {
     display: block !important;
   }
