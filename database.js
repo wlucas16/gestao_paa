@@ -10,7 +10,7 @@ class DatabaseService {
       ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)
       : null;
 
-    this.storageKey = "portal_paa_db_v2";
+    this.storageKey = "portal_paa_db_v3";
     this._initLocalSeed();
   }
 
@@ -32,26 +32,54 @@ class DatabaseService {
         }
       ],
       programas: [
-        { id: "prog-2026", nome: "PAA 2026", teto_geral: 500000, teto_produtor: 7500 }
+        {
+          id: "prog-2026",
+          nome: "PAA 2026",
+          numero_proposta: "02578-DS-05616-2026-5002704",
+          teto_geral: 500000,
+          teto_produtor: 7500
+        }
       ],
       catalogo: [
-        { id: "cat-1", programa_id: "prog-2026", nome: "Mandioca Descascada", preco_kg: 5.50 },
-        { id: "cat-2", programa_id: "prog-2026", nome: "Alface Crespa", preco_kg: 8.00 },
-        { id: "cat-3", programa_id: "prog-2026", nome: "Abóbora Cabotiá", preco_kg: 4.20 },
-        { id: "cat-4", programa_id: "prog-2026", nome: "Banana Nanica", preco_kg: 4.80 }
+        { id: "cat-1", programa_id: "prog-2026", nome: "Mandioca Descascada", tipo_producao: "Convencional", preco_kg: 5.50 },
+        { id: "cat-2", programa_id: "prog-2026", nome: "Alface Crespa", tipo_producao: "Orgânico", preco_kg: 13.91 },
+        { id: "cat-3", programa_id: "prog-2026", nome: "Abóbora Cabotiá", tipo_producao: "Convencional", preco_kg: 4.20 },
+        { id: "cat-4", programa_id: "prog-2026", nome: "Tomate Cereja", tipo_producao: "Orgânico", preco_kg: 20.68 }
       ],
       produtores: [
         {
           id: "prod-1",
           programa_id: "prog-2026",
+          nome: "Adriana Ventura Gonzales",
+          genero: "Feminino",
+          tipo_producao: "Orgânico",
+          cpf: "009.589.791-70",
+          caf: "MS042026.01.004717718CAF",
+          inscricao_estadual: "28.883.441-0",
+          localidade: "Chác. Das Mansões",
+          municipio: "Campo Grande",
+          telefone: "99180-2004",
+          banco: "Banco do Brasil",
+          agencia: "",
+          conta: "",
+          data_ultima_alteracao: "2026-03-10"
+        },
+        {
+          id: "prod-2",
+          programa_id: "prog-2026",
           nome: "João Batista da Silva",
+          genero: "Masculino",
+          tipo_producao: "Convencional",
           cpf: "123.456.789-00",
           caf: "MS2026001982",
           inscricao_estadual: "28.451.902-1",
           localidade: "Assentamento Conquista",
           municipio: "Campo Grande",
           telefone: "(67) 99123-4567",
-          data_ultima_alteracao: "2026-03-10"
+          banco: "Banco do Brasil",
+          agencia: "1234-5",
+          conta: "54321-0",
+          data_ultima_alteracao: "2026-03-12"
         }
       ],
       projeto_itens: [
@@ -59,19 +87,23 @@ class DatabaseService {
           id: "item-1",
           produtor_id: "prod-1",
           programa_id: "prog-2026",
-          produto: "Mandioca Descascada",
-          preco_unitario: 5.50,
-          qtd_contratada: 500,
-          qtd_entregue: 200
+          produto: "Alface Crespa",
+          tipo_producao: "Orgânico",
+          preco_unitario: 13.91,
+          qtd_contratada: 243.3,
+          qtd_entregue: 100,
+          periodicidade: "outubro a abril"
         },
         {
           id: "item-2",
-          produtor_id: "prod-1",
+          produtor_id: "prod-2",
           programa_id: "prog-2026",
-          produto: "Abóbora Cabotiá",
-          preco_unitario: 4.20,
-          qtd_contratada: 600,
-          qtd_entregue: 0
+          produto: "Mandioca Descascada",
+          tipo_producao: "Convencional",
+          preco_unitario: 5.50,
+          qtd_contratada: 500,
+          qtd_entregue: 200,
+          periodicidade: "outubro a abril"
         }
       ],
       entregas: [
@@ -80,8 +112,20 @@ class DatabaseService {
           programa_id: "prog-2026",
           produtor_id: "prod-1",
           item_id: "item-1",
-          produto: "Mandioca Descascada",
+          produto: "Alface Crespa",
+          tipo_producao: "Orgânico",
           data_entrega: "2026-04-15",
+          qtd_entregue: 100,
+          valor_total: 1391.00
+        },
+        {
+          id: "ent-2",
+          programa_id: "prog-2026",
+          produtor_id: "prod-2",
+          item_id: "item-2",
+          produto: "Mandioca Descascada",
+          tipo_producao: "Convencional",
+          data_entrega: "2026-04-18",
           qtd_entregue: 200,
           valor_total: 1100.00
         }
@@ -98,10 +142,9 @@ class DatabaseService {
     localStorage.setItem(this.storageKey, JSON.stringify(data));
   }
 
-  // ---------------- AUTENTICAÇÃO E USUÁRIOS ----------------
   async login(email, senha) {
     if (this.isSupabase) {
-      const { data, error } = await this.client.auth.signInWithPassword({ email, senha });
+      const { error } = await this.client.auth.signInWithPassword({ email, senha });
       if (error) throw new Error(error.message);
       const { data: perfil } = await this.client
         .from("usuarios_sistema")
@@ -161,7 +204,6 @@ class DatabaseService {
     return { user, novaSenha };
   }
 
-  // ---------------- PROGRAMAS ----------------
   async listarProgramas() {
     if (this.isSupabase) {
       const { data, error } = await this.client.from("programas").select("*").order("criado_em");
@@ -184,7 +226,6 @@ class DatabaseService {
     return novo;
   }
 
-  // ---------------- CATÁLOGO ----------------
   async listarCatalogo(programaId) {
     if (this.isSupabase) {
       const { data, error } = await this.client
@@ -219,7 +260,6 @@ class DatabaseService {
     this._saveLocal(db);
   }
 
-  // ---------------- PRODUTORES, ITENS E ENTREGAS ----------------
   async carregarDadosPrograma(programaId) {
     if (this.isSupabase) {
       const [prodRes, itensRes, entRes] = await Promise.all([
@@ -254,6 +294,21 @@ class DatabaseService {
       ...produtor,
       data_ultima_alteracao: new Date().toISOString().slice(0, 10)
     });
+    this._saveLocal(db);
+  }
+
+  async excluirProdutor(produtorId) {
+    if (this.isSupabase) {
+      await this.client.from("entregas").delete().eq("produtor_id", produtorId);
+      await this.client.from("projeto_itens").delete().eq("produtor_id", produtorId);
+      const { error } = await this.client.from("produtores").delete().eq("id", produtorId);
+      if (error) throw error;
+      return;
+    }
+    const db = this._getLocal();
+    db.produtores = db.produtores.filter((p) => p.id !== produtorId);
+    db.projeto_itens = db.projeto_itens.filter((i) => i.produtor_id !== produtorId);
+    db.entregas = db.entregas.filter((e) => e.produtor_id !== produtorId);
     this._saveLocal(db);
   }
 
