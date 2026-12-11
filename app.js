@@ -1,5 +1,5 @@
 // ============================================================================
-// LÓGICA DE NEGÓCIO, VALIDAÇÕES DE TETO, GRÁFICOS E IMPRESSÃO A4
+// LÓGICA DE NEGÓCIO, VALIDAÇÕES DE TETO, GRÁFICOS, MENU MOBILE E IMPRESSÃO A4
 // ============================================================================
 
 const state = {
@@ -15,8 +15,15 @@ const state = {
   charts: {}
 };
 
-const fmtBRL = (v) => Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const fmtKg = (v) => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " kg";
+const fmtBRL = (v) =>
+  Number(v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+const fmtKg = (v) =>
+  Number(v || 0).toLocaleString("pt-BR", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }) + " kg";
+
 const fmtDataBR = (iso) => {
   if (!iso) return "-";
   const partes = String(iso).slice(0, 10).split("-");
@@ -30,6 +37,7 @@ function abreviarProduto(nome) {
     "mandioca descascada": "Mand. Desc.",
     "alface crespa": "Alf. Crespa",
     "abóbora cabotiá": "Abób. Cabotiá",
+    "abobora cabotia": "Abób. Cabotiá",
     "tomate cereja": "Tom. Cereja"
   };
   const chave = nome.trim().toLowerCase();
@@ -38,24 +46,49 @@ function abreviarProduto(nome) {
 
   return nome
     .split(/\s+/)
-    .map((palavra, idx) => {
-      if (idx === 0) return palavra.length > 5 ? palavra.slice(0, 4) + "." : palavra;
-      return palavra.length > 4 ? palavra.slice(0, 4) + "." : palavra;
+    .map((palavra) => {
+      if (palavra.length <= 4) return palavra;
+      return palavra.slice(0, 4) + ".";
     })
     .join(" ");
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   const badge = document.getElementById("badge-conexao");
-  if (window.dbService.isSupabase) {
+  if (window.dbService && window.dbService.isSupabase) {
     badge.textContent = "Conectado ao Supabase";
-    badge.className = "inline-block text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800";
+    badge.className =
+      "inline-block text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800";
   }
 
   bindEvents();
 });
 
+function alternarMenuMobile(forcarEstado) {
+  const menu = document.getElementById("menu-mobile");
+  const btn = document.getElementById("btn-menu-mobile");
+  const iconOpen = document.getElementById("icone-hamburguer");
+  const iconClose = document.getElementById("icone-fechar-menu");
+  if (!menu || !btn) return;
+
+  const vaiAbrir =
+    typeof forcarEstado === "boolean" ? forcarEstado : menu.classList.contains("hidden");
+  menu.classList.toggle("hidden", !vaiAbrir);
+  btn.setAttribute("aria-expanded", String(vaiAbrir));
+  if (iconOpen) iconOpen.classList.toggle("hidden", vaiAbrir);
+  if (iconClose) iconClose.classList.toggle("hidden", !vaiAbrir);
+}
+
+function sairDoSistema() {
+  alternarMenuMobile(false);
+  state.usuario = null;
+  state.produtorSelecionadoId = null;
+  document.getElementById("app-principal").classList.add("hidden");
+  document.getElementById("tela-login").classList.remove("hidden");
+}
+
 function bindEvents() {
+  // Login & Visitante
   document.getElementById("btn-preencher-demo").addEventListener("click", () => {
     document.getElementById("login-email").value = window.APP_CONFIG.ADMIN_DEMO.email;
     document.getElementById("login-senha").value = window.APP_CONFIG.ADMIN_DEMO.senha;
@@ -77,12 +110,25 @@ function bindEvents() {
     iniciarSessao({ nome: "Visitante", role: "visitante" });
   });
 
-  document.getElementById("btn-sair").addEventListener("click", () => {
-    state.usuario = null;
-    document.getElementById("app-principal").classList.add("hidden");
-    document.getElementById("tela-login").classList.remove("hidden");
+  document.querySelectorAll(".btn-sair-acao").forEach((btn) => {
+    btn.addEventListener("click", sairDoSistema);
   });
 
+  // Menu Sanduíche Mobile / Tablet
+  const btnMenuMobile = document.getElementById("btn-menu-mobile");
+  if (btnMenuMobile) {
+    btnMenuMobile.addEventListener("click", () => alternarMenuMobile());
+  }
+
+  const btnNovoProgMobile = document.getElementById("btn-novo-programa-mobile");
+  if (btnNovoProgMobile) {
+    btnNovoProgMobile.addEventListener("click", () => {
+      alternarMenuMobile(false);
+      document.getElementById("modal-programa").classList.remove("hidden");
+    });
+  }
+
+  // Recuperação de Senha
   document.getElementById("btn-abrir-recuperar").addEventListener("click", () => {
     document.getElementById("modal-recuperar").classList.remove("hidden");
   });
@@ -91,7 +137,12 @@ function bindEvents() {
     try {
       const email = document.getElementById("rec-email").value.trim();
       const { user, novaSenha } = await window.dbService.gerarRecuperacaoSenha(email);
-      const msg = `Olá, ${user.nome}!\n\nSua solicitação de recuperação de acesso ao Sistema de Gestão PAA foi atendida.\n\nE-mail: ${user.email}\nSenha Provisória: ${novaSenha}\n\nAcesse o portal e utilize estas credenciais para entrar novamente.`;
+      const msg =
+        `Olá, ${user.nome}!\n\n` +
+        `Sua solicitação de recuperação de acesso ao Sistema de Gestão PAA foi atendida.\n\n` +
+        `E-mail: ${user.email}\n` +
+        `Senha Provisória: ${novaSenha}\n\n` +
+        `Acesse o portal e utilize estas credenciais para entrar novamente.`;
       document.getElementById("texto-recuperacao").value = msg;
       document.getElementById("box-texto-recuperacao").classList.remove("hidden");
     } catch (err) {
@@ -106,10 +157,15 @@ function bindEvents() {
     alert("Texto copiado para a área de transferência!");
   });
 
+  // Navegação por Abas (Desktop e Mobile)
   document.querySelectorAll(".nav-tab").forEach((btn) => {
-    btn.addEventListener("click", () => ativarAba(btn.dataset.tab));
+    btn.addEventListener("click", () => {
+      ativarAba(btn.dataset.tab);
+      alternarMenuMobile(false);
+    });
   });
 
+  // Programas
   document.getElementById("select-programa").addEventListener("change", async (e) => {
     state.programaAtivo = state.programas.find((p) => p.id === e.target.value);
     state.produtorSelecionadoId = null;
@@ -135,6 +191,7 @@ function bindEvents() {
     await carregarProgramas(novo.id);
   });
 
+  // Catálogo
   document.getElementById("form-catalogo").addEventListener("submit", async (e) => {
     e.preventDefault();
     await window.dbService.adicionarCatalogo({
@@ -147,6 +204,7 @@ function bindEvents() {
     await recarregarTudo();
   });
 
+  // Usuários (Admin)
   document.getElementById("form-usuario").addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
@@ -167,7 +225,9 @@ function bindEvents() {
     }
   });
 
+  // Produtores
   document.getElementById("busca-produtor").addEventListener("input", renderListaProdutores);
+
   document.getElementById("btn-novo-produtor").addEventListener("click", () => {
     document.getElementById("modal-produtor").classList.remove("hidden");
   });
@@ -197,7 +257,13 @@ function bindEvents() {
   document.getElementById("btn-excluir-produtor").addEventListener("click", async () => {
     const prod = state.produtores.find((p) => p.id === state.produtorSelecionadoId);
     if (!prod) return;
-    if (!confirm(`Tem certeza que deseja excluir o produtor "${prod.nome}" e todos os itens/entregas vinculados?`)) return;
+    if (
+      !confirm(
+        `Tem certeza que deseja excluir o produtor "${prod.nome}" e todos os itens/entregas vinculados?`
+      )
+    ) {
+      return;
+    }
 
     await window.dbService.excluirProdutor(prod.id);
     state.produtorSelecionadoId = null;
@@ -212,6 +278,7 @@ function bindEvents() {
     document.getElementById("lista-produtores-view").classList.remove("hidden");
   });
 
+  // Incluir Produto no Projeto
   document.getElementById("btn-abrir-novo-item").addEventListener("click", () => {
     if (!state.catalogo.length) {
       alert("Cadastre primeiro os produtos e preços na aba 'Catálogo (kg)'.");
@@ -219,13 +286,20 @@ function bindEvents() {
     }
     const sel = document.getElementById("item-catalogo-select");
     sel.innerHTML = state.catalogo
-      .map((c) => `<option value="${c.id}" data-preco="${c.preco_kg}">${c.nome} [${c.tipo_producao || "Convencional"}] (${fmtBRL(c.preco_kg)}/kg)</option>`)
+      .map(
+        (c) =>
+          `<option value="${c.id}" data-preco="${c.preco_kg}">${c.nome} [${
+            c.tipo_producao || "Convencional"
+          }] (${fmtBRL(c.preco_kg)}/kg)</option>`
+      )
       .join("");
     atualizarPrecoCatalogoModal();
     document.getElementById("modal-item").classList.remove("hidden");
   });
 
-  document.getElementById("item-catalogo-select").addEventListener("change", atualizarPrecoCatalogoModal);
+  document
+    .getElementById("item-catalogo-select")
+    .addEventListener("change", atualizarPrecoCatalogoModal);
   document.getElementById("item-qtd").addEventListener("input", atualizarPrecoCatalogoModal);
 
   document.getElementById("form-novo-item").addEventListener("submit", async (e) => {
@@ -239,14 +313,25 @@ function bindEvents() {
       .filter((i) => i.produtor_id === state.produtorSelecionadoId)
       .reduce((acc, i) => acc + i.preco_unitario * i.qtd_contratada, 0);
 
-    const totalGeralAtual = state.itens.reduce((acc, i) => acc + i.preco_unitario * i.qtd_contratada, 0);
+    const totalGeralAtual = state.itens.reduce(
+      (acc, i) => acc + i.preco_unitario * i.qtd_contratada,
+      0
+    );
 
     if (totalProdutorAtual + valorNovo > state.programaAtivo.teto_produtor + 0.01) {
-      alert(`Bloqueado! Este item ultrapassa o teto individual de ${fmtBRL(state.programaAtivo.teto_produtor)} do produtor.`);
+      alert(
+        `Bloqueado! Este item ultrapassa o teto individual de ${fmtBRL(
+          state.programaAtivo.teto_produtor
+        )} do produtor.`
+      );
       return;
     }
     if (totalGeralAtual + valorNovo > state.programaAtivo.teto_geral + 0.01) {
-      alert(`Bloqueado! Este item ultrapassa o teto geral de ${fmtBRL(state.programaAtivo.teto_geral)} do programa.`);
+      alert(
+        `Bloqueado! Este item ultrapassa o teto geral de ${fmtBRL(
+          state.programaAtivo.teto_geral
+        )} do programa.`
+      );
       return;
     }
 
@@ -257,7 +342,8 @@ function bindEvents() {
       tipo_producao: catItem.tipo_producao || "Convencional",
       preco_unitario: catItem.preco_kg,
       qtd_contratada: qtd,
-      periodicidade: document.getElementById("item-periodicidade").value.trim() || "outubro a abril"
+      periodicidade:
+        document.getElementById("item-periodicidade").value.trim() || "outubro a abril"
     });
 
     state.alteracaoPendente = true;
@@ -266,6 +352,7 @@ function bindEvents() {
     await recarregarTudo();
   });
 
+  // Registrar Entrega
   document.getElementById("btn-abrir-entrega").addEventListener("click", () => {
     const itensProd = state.itens.filter((i) => i.produtor_id === state.produtorSelecionadoId);
     document.getElementById("entrega-data").value = new Date().toISOString().slice(0, 10);
@@ -277,10 +364,14 @@ function bindEvents() {
         return `
           <div class="flex items-center justify-between gap-3 border border-slate-200 rounded-lg p-2.5 text-sm">
             <div>
-              <p class="font-semibold">${item.produto} <span class="text-xs font-normal text-slate-500">(${item.tipo_producao || "Convencional"})</span></p>
+              <p class="font-semibold">${item.produto} <span class="text-xs font-normal text-slate-500">(${
+                item.tipo_producao || "Convencional"
+              })</span></p>
               <p class="text-xs text-slate-500">Saldo disponível: ${fmtKg(saldo)}</p>
             </div>
-            <input type="number" step="0.01" min="0" max="${saldo}" data-item-id="${item.id}" placeholder="0,00 kg"
+            <input type="number" step="0.01" min="0" max="${saldo}" data-item-id="${
+          item.id
+        }" placeholder="0,00 kg"
               ${saldo <= 0 ? "disabled" : ""}
               class="input-qtd-entrega w-28 rounded-lg border border-slate-300 px-2.5 py-1.5 text-right text-sm" />
           </div>
@@ -303,7 +394,9 @@ function bindEvents() {
         const item = state.itens.find((i) => i.id === inp.dataset.itemId);
         const saldo = item.qtd_contratada - item.qtd_entregue;
         if (qtd > saldo + 0.001) {
-          alert(`Quantidade de ${item.produto} excede o saldo disponível (${fmtKg(saldo)}).`);
+          alert(
+            `Quantidade de ${item.produto} excede o saldo disponível (${fmtKg(saldo)}).`
+          );
           return;
         }
         registros.push({
@@ -329,6 +422,7 @@ function bindEvents() {
     await recarregarTudo();
   });
 
+  // Salvar Alterações e Imprimir A4
   document.getElementById("btn-salvar-alteracoes").addEventListener("click", () => {
     state.alteracaoPendente = false;
     document.getElementById("banner-alteracao").classList.add("hidden");
@@ -340,7 +434,8 @@ function bindEvents() {
     const prod = state.produtores.find((p) => p.id === state.produtorSelecionadoId);
     if (!prod) return;
 
-    document.getElementById("print-numero-proposta").textContent = state.programaAtivo.numero_proposta || "-";
+    document.getElementById("print-numero-proposta").textContent =
+      state.programaAtivo.numero_proposta || "-";
     document.getElementById("print-1-proponente").textContent = prod.nome || "-";
     document.getElementById("print-2-cpf").textContent = prod.cpf || "-";
     document.getElementById("print-3-localizacao").textContent = prod.localidade || "-";
@@ -359,9 +454,14 @@ function bindEvents() {
   };
 
   document.getElementById("btn-imprimir-projeto").addEventListener("click", dispararImpressao);
-  document.getElementById("btn-imprimir-pos-alteracao").addEventListener("click", dispararImpressao);
+  document
+    .getElementById("btn-imprimir-pos-alteracao")
+    .addEventListener("click", dispararImpressao);
 
-  document.querySelectorAll(".fechar-modal").forEach((b) => b.addEventListener("click", fecharModais));
+  // Fechar modais
+  document
+    .querySelectorAll(".fechar-modal")
+    .forEach((b) => b.addEventListener("click", fecharModais));
 }
 
 function fecharModais() {
@@ -374,14 +474,21 @@ function atualizarPrecoCatalogoModal() {
   const preco = Number(opt?.dataset?.preco || 0);
   const qtd = Number(document.getElementById("item-qtd").value || 0);
   document.getElementById("item-preco").value = preco.toFixed(2);
-  document.getElementById("item-preview-total").textContent = `Subtotal do item: ${fmtBRL(preco * qtd)}`;
+  document.getElementById("item-preview-total").textContent = `Subtotal do item: ${fmtBRL(
+    preco * qtd
+  )}`;
 }
 
 async function iniciarSessao(usuario) {
   state.usuario = usuario;
+  alternarMenuMobile(false);
   document.getElementById("tela-login").classList.add("hidden");
   document.getElementById("app-principal").classList.remove("hidden");
-  document.getElementById("usuario-logado-info").textContent = `${usuario.nome} (${usuario.role.toUpperCase()})`;
+
+  const labelSessao = `${usuario.nome} (${usuario.role.toUpperCase()})`;
+  document.getElementById("usuario-logado-info").textContent = labelSessao;
+  const infoMobile = document.getElementById("usuario-logado-info-mobile");
+  if (infoMobile) infoMobile.textContent = labelSessao;
 
   const isVisitante = usuario.role === "visitante";
   const isAdmin = usuario.role === "admin";
@@ -397,14 +504,24 @@ function ativarAba(nomeAba) {
   ["painel", "produtores", "catalogo", "usuarios"].forEach((tab) => {
     document.getElementById(`tab-${tab}`).classList.toggle("hidden", tab !== nomeAba);
   });
+
+  document.querySelectorAll(".nav-tab").forEach((btn) => {
+    const ativa = btn.dataset.tab === nomeAba;
+    btn.classList.toggle("bg-teal-900", ativa);
+    btn.classList.toggle("font-semibold", ativa);
+  });
+
   if (nomeAba === "usuarios") renderUsuarios();
 }
 
 async function carregarProgramas(selecionarId) {
   state.programas = await window.dbService.listarProgramas();
   const sel = document.getElementById("select-programa");
-  sel.innerHTML = state.programas.map((p) => `<option value="${p.id}">${p.nome}</option>`).join("");
-  state.programaAtivo = state.programas.find((p) => p.id === selecionarId) || state.programas[0];
+  sel.innerHTML = state.programas
+    .map((p) => `<option value="${p.id}">${p.nome}</option>`)
+    .join("");
+  state.programaAtivo =
+    state.programas.find((p) => p.id === selecionarId) || state.programas[0];
   sel.value = state.programaAtivo.id;
   await recarregarTudo();
 }
@@ -425,14 +542,26 @@ async function recarregarTudo() {
 
 function renderPainelGeral() {
   const prog = state.programaAtivo;
-  document.getElementById("titulo-programa-ativo").textContent = `Painel Consolidado — ${prog.nome}`;
-  document.getElementById("subtitulo-programa-ativo").textContent =
-    `Proposta nº ${prog.numero_proposta || "-"} • Acompanhamento físico e financeiro em quilogramas (kg)`;
-  document.getElementById("info-tetos-programa").textContent =
-    `Teto Geral: ${fmtBRL(prog.teto_geral)} | Teto Individual: ${fmtBRL(prog.teto_produtor)}`;
+  document.getElementById(
+    "titulo-programa-ativo"
+  ).textContent = `Painel Consolidado — ${prog.nome}`;
+  document.getElementById("subtitulo-programa-ativo").textContent = `Proposta nº ${
+    prog.numero_proposta || "-"
+  } • Acompanhamento físico e financeiro em quilogramas (kg)`;
+  document.getElementById(
+    "info-tetos-programa"
+  ).textContent = `Teto Geral: ${fmtBRL(prog.teto_geral)} | Teto Individual: ${fmtBRL(
+    prog.teto_produtor
+  )}`;
 
-  const totalPesoEntregue = state.entregas.reduce((acc, e) => acc + Number(e.qtd_entregue), 0);
-  const totalContratadoR$ = state.itens.reduce((acc, i) => acc + i.preco_unitario * i.qtd_contratada, 0);
+  const totalPesoEntregue = state.entregas.reduce(
+    (acc, e) => acc + Number(e.qtd_entregue),
+    0
+  );
+  const totalContratadoR$ = state.itens.reduce(
+    (acc, i) => acc + i.preco_unitario * i.qtd_contratada,
+    0
+  );
 
   document.getElementById("kpi-produtores").textContent = state.produtores.length;
   document.getElementById("kpi-produtos").textContent = state.catalogo.length;
@@ -440,7 +569,9 @@ function renderPainelGeral() {
   document.getElementById("kpi-peso-total").textContent = fmtKg(totalPesoEntregue);
 
   const pct = Math.min(100, (totalContratadoR$ / prog.teto_geral) * 100);
-  document.getElementById("texto-financeiro-geral").textContent = `${fmtBRL(totalContratadoR$)} / ${fmtBRL(prog.teto_geral)} (${pct.toFixed(1)}%)`;
+  document.getElementById("texto-financeiro-geral").textContent = `${fmtBRL(
+    totalContratadoR$
+  )} / ${fmtBRL(prog.teto_geral)} (${pct.toFixed(1)}%)`;
   document.getElementById("barra-financeiro-geral").style.width = `${pct}%`;
 
   // 1. Gráfico Geral: Produtos Solicitados (kg) com nomes abreviados
@@ -449,7 +580,14 @@ function renderPainelGeral() {
     const label = abreviarProduto(i.produto);
     porProduto[label] = (porProduto[label] || 0) + Number(i.qtd_contratada);
   });
-  renderChart("chart-geral-produtos", "bar", Object.keys(porProduto), Object.values(porProduto), "Quantidade Contratada (kg)", "#0f766e");
+  renderChart(
+    "chart-geral-produtos",
+    "bar",
+    Object.keys(porProduto),
+    Object.values(porProduto),
+    "Quantidade Contratada (kg)",
+    "#0f766e"
+  );
 
   // 2. Gráfico Geral: Evolução Mensal (kg)
   const porMes = {};
@@ -458,16 +596,21 @@ function renderPainelGeral() {
     porMes[mes] = (porMes[mes] || 0) + Number(e.qtd_entregue);
   });
   const mesesOrdenados = Object.keys(porMes).sort();
-  renderChart("chart-geral-mensal", "line", mesesOrdenados, mesesOrdenados.map((m) => porMes[m]), "Peso Entregue por Mês (kg)", "#059669");
+  renderChart(
+    "chart-geral-mensal",
+    "line",
+    mesesOrdenados,
+    mesesOrdenados.map((m) => porMes[m]),
+    "Peso Entregue por Mês (kg)",
+    "#059669"
+  );
 
   // 3. Gráfico Geral: Comunidades (peso entregue em kg por localidade)
   const mapaProdComunidade = {};
-  state.produtores.forEach((p) => {
-    mapaProdComunidade[p.id] = p.localidade || "Não informada";
-  });
   const porComunidade = {};
   state.produtores.forEach((p) => {
     const com = p.localidade || "Não informada";
+    mapaProdComunidade[p.id] = com;
     if (!(com in porComunidade)) porComunidade[com] = 0;
   });
   state.entregas.forEach((e) => {
@@ -547,8 +690,14 @@ function renderListaProdutores() {
   grid.innerHTML = filtrados
     .map((p) => {
       const itensP = state.itens.filter((i) => i.produtor_id === p.id);
-      const valContrato = itensP.reduce((acc, i) => acc + i.preco_unitario * i.qtd_contratada, 0);
-      const valEntregue = itensP.reduce((acc, i) => acc + i.preco_unitario * i.qtd_entregue, 0);
+      const valContrato = itensP.reduce(
+        (acc, i) => acc + i.preco_unitario * i.qtd_contratada,
+        0
+      );
+      const valEntregue = itensP.reduce(
+        (acc, i) => acc + i.preco_unitario * i.qtd_entregue,
+        0
+      );
       const pct = valContrato > 0 ? ((valEntregue / valContrato) * 100).toFixed(0) : 0;
       const tipoBadge =
         p.tipo_producao === "Orgânico"
@@ -562,7 +711,9 @@ function renderListaProdutores() {
             <p class="font-bold text-slate-900 truncate">${p.nome}</p>
             ${tipoBadge}
           </div>
-          <p class="text-xs text-slate-500 truncate">${p.localidade || "-"} • ${p.genero || "-"}</p>
+          <p class="text-xs text-slate-500 truncate">${p.localidade || "-"} • ${
+        p.genero || "-"
+      }</p>
           <div class="flex justify-between text-xs pt-1 border-t border-slate-100">
             <span class="font-medium text-slate-700">${fmtBRL(valContrato)}</span>
             <span class="font-bold text-teal-700">${pct}% entregue</span>
@@ -580,7 +731,9 @@ window.abrirFichaProdutor = function (produtorId) {
 
   document.getElementById("lista-produtores-view").classList.add("hidden");
   document.getElementById("ficha-produtor-view").classList.remove("hidden");
-  document.getElementById("banner-alteracao").classList.toggle("hidden", !state.alteracaoPendente);
+  document
+    .getElementById("banner-alteracao")
+    .classList.toggle("hidden", !state.alteracaoPendente);
 
   const tipoProd = prod.tipo_producao === "Orgânico" ? "Orgânico" : "Convencional";
   const tagEl = document.getElementById("ficha-tag-producao");
@@ -593,8 +746,14 @@ window.abrirFichaProdutor = function (produtorId) {
   document.getElementById("ficha-genero-badge").textContent = prod.genero || "-";
   document.getElementById("ficha-nome").textContent = prod.nome;
   document.getElementById("ficha-programa-label").textContent = state.programaAtivo.nome;
-  document.getElementById("ficha-proposta-label").textContent = `Proposta nº ${state.programaAtivo.numero_proposta || "-"}`;
-  document.getElementById("ficha-data-alteracao").textContent = `Atualizado em: ${fmtDataBR(prod.data_ultima_alteracao || new Date())}`;
+  document.getElementById("ficha-proposta-label").textContent = `Proposta nº ${
+    state.programaAtivo.numero_proposta || "-"
+  }`;
+  document.getElementById(
+    "ficha-data-alteracao"
+  ).textContent = `Atualizado em: ${fmtDataBR(
+    prod.data_ultima_alteracao || new Date()
+  )}`;
 
   document.getElementById("ficha-cpf").textContent = prod.cpf || "-";
   document.getElementById("ficha-caf").textContent = prod.caf || "-";
@@ -602,15 +761,25 @@ window.abrirFichaProdutor = function (produtorId) {
   document.getElementById("ficha-telefone").textContent = prod.telefone || "-";
   document.getElementById("ficha-localidade").textContent = prod.localidade || "-";
   document.getElementById("ficha-municipio").textContent = prod.municipio || "-";
-  document.getElementById("ficha-banco").textContent = `${prod.banco || "-"} / Ag: ${prod.agencia || "-"}`;
+  document.getElementById("ficha-banco").textContent = `${prod.banco || "-"} / Ag: ${
+    prod.agencia || "-"
+  }`;
   document.getElementById("ficha-conta").textContent = prod.conta || "-";
 
   const itensP = state.itens.filter((i) => i.produtor_id === prod.id);
-  const valContrato = itensP.reduce((acc, i) => acc + i.preco_unitario * i.qtd_contratada, 0);
-  const valEntregue = itensP.reduce((acc, i) => acc + i.preco_unitario * i.qtd_entregue, 0);
+  const valContrato = itensP.reduce(
+    (acc, i) => acc + i.preco_unitario * i.qtd_contratada,
+    0
+  );
+  const valEntregue = itensP.reduce(
+    (acc, i) => acc + i.preco_unitario * i.qtd_entregue,
+    0
+  );
   const pct = valContrato > 0 ? ((valEntregue / valContrato) * 100).toFixed(1) : "0.0";
 
-  document.getElementById("ficha-resumo-teto").textContent = `${fmtBRL(valContrato)} / ${fmtBRL(state.programaAtivo.teto_produtor)}`;
+  document.getElementById("ficha-resumo-teto").textContent = `${fmtBRL(
+    valContrato
+  )} / ${fmtBRL(state.programaAtivo.teto_produtor)}`;
   document.getElementById("ficha-resumo-entregue").textContent = fmtBRL(valEntregue);
   document.getElementById("ficha-resumo-percentual").textContent = `${pct}%`;
   document.getElementById("ficha-tabela-total").textContent = fmtBRL(valContrato);
@@ -631,11 +800,17 @@ window.abrirFichaProdutor = function (produtorId) {
           <td class="p-2.5 font-medium">${item.produto}</td>
           <td class="p-2.5 no-print">${badgeItem}</td>
           <td class="p-2.5 text-right">${fmtBRL(item.preco_unitario)}</td>
-          <td class="p-2.5 text-right">${Number(item.qtd_contratada).toLocaleString("pt-BR")}</td>
-          <td class="p-2.5 text-right hide-on-print text-emerald-700 font-medium">${fmtKg(item.qtd_entregue)}</td>
+          <td class="p-2.5 text-right">${Number(item.qtd_contratada).toLocaleString(
+            "pt-BR"
+          )}</td>
+          <td class="p-2.5 text-right hide-on-print text-emerald-700 font-medium">${fmtKg(
+            item.qtd_entregue
+          )}</td>
           <td class="p-2.5 text-right hide-on-print">${fmtKg(saldo)}</td>
           <td class="p-2.5 text-right font-semibold">${fmtBRL(totalItem)}</td>
-          <td class="p-2.5 print-only hidden font-semibold">${item.periodicidade || "outubro a abril"}</td>
+          <td class="p-2.5 print-only hidden font-semibold">${
+            item.periodicidade || "outubro a abril"
+          }</td>
           <td class="p-2.5 text-center no-print">
             <button type="button" onclick="alterarItemProjeto('${item.id}')"
               class="text-xs font-semibold text-amber-700 hover:underline">
@@ -652,7 +827,9 @@ window.abrirFichaProdutor = function (produtorId) {
     .filter((e) => e.produtor_id === prod.id)
     .sort((a, b) => String(b.data_entrega).localeCompare(String(a.data_entrega)));
 
-  document.getElementById("contador-historico-entregas").textContent = `${entProd.length} registro(s)`;
+  document.getElementById(
+    "contador-historico-entregas"
+  ).textContent = `${entProd.length} registro(s)`;
   const tbodyHist = document.getElementById("tabela-historico-entregas");
   tbodyHist.innerHTML = entProd.length
     ? entProd
@@ -661,7 +838,9 @@ window.abrirFichaProdutor = function (produtorId) {
         <tr>
           <td class="p-2.5">${fmtDataBR(ent.data_entrega)}</td>
           <td class="p-2.5 font-medium">${ent.produto}</td>
-          <td class="p-2.5 text-right font-semibold text-emerald-700">${fmtKg(ent.qtd_entregue)}</td>
+          <td class="p-2.5 text-right font-semibold text-emerald-700">${fmtKg(
+            ent.qtd_entregue
+          )}</td>
         </tr>
       `
         )
@@ -684,7 +863,14 @@ window.abrirFichaProdutor = function (produtorId) {
     porMes[m] = (porMes[m] || 0) + Number(e.qtd_entregue);
   });
   const meses = Object.keys(porMes).sort();
-  renderChart("chart-produtor-mensal", "bar", meses, meses.map((m) => porMes[m]), "Entregas por Mês (kg)", "#0f766e");
+  renderChart(
+    "chart-produtor-mensal",
+    "bar",
+    meses,
+    meses.map((m) => porMes[m]),
+    "Entregas por Mês (kg)",
+    "#0f766e"
+  );
 };
 
 window.alterarItemProjeto = async function (itemId) {
@@ -697,18 +883,28 @@ window.alterarItemProjeto = async function (itemId) {
     );
     if (entrada === null) return;
     if (Math.abs(Number(entrada) - Number(item.qtd_entregue)) > 0.01) {
-      alert(`O valor digitado deve corresponder exatamente à quantidade já entregue (${item.qtd_entregue} kg).`);
+      alert(
+        `O valor digitado deve corresponder exatamente à quantidade já entregue (${item.qtd_entregue} kg).`
+      );
       return;
     }
 
-    await window.dbService.atualizarItemProjeto(item.id, { qtd_contratada: Number(item.qtd_entregue) });
+    await window.dbService.atualizarItemProjeto(item.id, {
+      qtd_contratada: Number(item.qtd_entregue)
+    });
     state.alteracaoPendente = true;
-    alert("Produto zerado na quantidade já entregue! O saldo financeiro foi liberado para você clicar em '+ Novo Produto'.");
+    alert(
+      "Produto zerado na quantidade já entregue! O saldo financeiro foi liberado para você clicar em '+ Novo Produto'."
+    );
     await recarregarTudo();
     return;
   }
 
-  if (confirm(`Nenhuma entrega foi feita para "${item.produto}". Deseja remover este item para substituí-lo?`)) {
+  if (
+    confirm(
+      `Nenhuma entrega foi feita para "${item.produto}". Deseja remover este item para substituí-lo?`
+    )
+  ) {
     await window.dbService.removerItemProjeto(item.id);
     state.alteracaoPendente = true;
     await recarregarTudo();
@@ -725,7 +921,9 @@ function renderCatalogo() {
         <td class="p-2.5">${c.tipo_producao || "Convencional"}</td>
         <td class="p-2.5 text-right">${fmtBRL(c.preco_kg)}</td>
         <td class="p-2.5 text-center">
-          <button type="button" onclick="excluirCatalogo('${c.id}')" class="text-xs text-rose-600 hover:underline">Excluir</button>
+          <button type="button" onclick="excluirCatalogo('${
+            c.id
+          }')" class="text-xs text-rose-600 hover:underline">Excluir</button>
         </td>
       </tr>
     `
@@ -764,7 +962,15 @@ function renderChart(canvasId, type, labels, data, label, color) {
     type,
     data: {
       labels,
-      datasets: [{ label, data, backgroundColor: color, borderColor: Array.isArray(color) ? "#ffffff" : color, borderWidth: 2 }]
+      datasets: [
+        {
+          label,
+          data,
+          backgroundColor: color,
+          borderColor: Array.isArray(color) ? "#ffffff" : color,
+          borderWidth: 2
+        }
+      ]
     },
     options: { responsive: true, maintainAspectRatio: false }
   });
