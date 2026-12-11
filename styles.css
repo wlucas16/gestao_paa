@@ -37,7 +37,7 @@
 @media print {
   @page {
     size: A4 portrait;
-    margin: 12mm;
+    margin: 10mm;
   }
 
   body {
@@ -53,12 +53,12 @@
     display: none !important;
   }
 
-  /* Oculta colunas de Qtd Entregue e Saldo Restante na impressão */
+  /* Oculta colunas de Já Entregue e Saldo Restante na impressão */
   .hide-on-print {
     display: none !important;
   }
 
-  /* Exibe cabeçalhos e assinaturas exclusivos da folha A4 */
+  /* Exibe cabeçalhos, blocos da proposta e assinaturas exclusivos da folha A4 */
   .print-only {
     display: block !important;
   }
@@ -78,12 +78,12 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 10.5pt;
+    font-size: 9.5pt;
   }
 
   th,
   td {
-    border: 1px solid #334155 !important;
-    padding: 6px 8px !important;
+    border: 1px solid #0f172a !important;
+    padding: 5px 7px !important;
   }
 }
