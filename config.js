@@ -1,8 +1,8 @@
 // ============================================================================
 // CONFIGURAÇÃO DO SUPABASE E CREDENCIAIS DE DEMONSTRAÇÃO
 // ============================================================================
-// Cole aqui as chaves do seu projeto no Supabase (Project Settings -> API).
-// Enquanto estiverem vazias, o sistema roda em Modo Demonstração Local.
+// Nunca coloque chaves secretas (service_role / sb_secret_...) aqui.
+// Use apenas a URL do projeto e a chave pública (anon) com RLS ativo.
 
 window.APP_CONFIG = {
   SUPABASE_URL: "",
