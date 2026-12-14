@@ -88,7 +88,7 @@ body {
 }
 
 /* ============================================================================
-   REGRAS DE IMPRESSÃO A4 (PROPOSTA PAA SEM QUANTIDADES ENTREGUES/RESTANTES)
+   REGRAS DE IMPRESSÃO A4 (PROPOSTA PAA, PAINEL VISITANTE E NF PRODUTOR)
    ============================================================================ */
 @media print {
   @page {
@@ -105,22 +105,36 @@ body {
   header,
   nav,
   button,
-  .modal {
+  .modal:not(.nf-printing) {
     display: none !important;
   }
 
-  /* Oculta colunas de Já Entregue e Saldo Restante na impressão */
-  .hide-on-print {
+  /* Quando imprimindo especificamente a janela da NF Produtor [Mês] */
+  body.printing-nf .card-panel:not(.nf-window) {
     display: none !important;
   }
 
-  /* Exibe cabeçalhos, blocos da proposta e assinaturas exclusivos da folha A4 */
-  .print-only {
+  body.printing-nf .nf-modal {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
     display: block !important;
   }
 
-  td.print-only,
-  th.print-only {
+  body.printing-nf .nf-no-print {
+    display: none !important;
+  }
+
+  body:not(.printing-nf) .hide-on-print {
+    display: none !important;
+  }
+
+  body:not(.printing-nf) .print-only {
+    display: block !important;
+  }
+
+  body:not(.printing-nf) td.print-only,
+  body:not(.printing-nf) th.print-only {
     display: table-cell !important;
   }
 
