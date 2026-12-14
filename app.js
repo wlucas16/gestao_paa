@@ -11,6 +11,7 @@ const state = {
   itens: [],
   entregas: [],
   produtorSelecionadoId: null,
+  itemEmAlteracaoId: null,
   alteracaoPendente: false,
   charts: {}
 };
@@ -114,6 +115,27 @@ function bindEvents() {
     btn.addEventListener("click", sairDoSistema);
   });
 
+  // Barra do Modo Visitante: Voltar, Incorporar em Site, Imprimir Painel A4
+  document.getElementById("btn-visitante-voltar").addEventListener("click", sairDoSistema);
+
+  document.getElementById("btn-visitante-imprimir").addEventListener("click", () => {
+    window.print();
+  });
+
+  document.getElementById("btn-visitante-incorporar").addEventListener("click", () => {
+    const urlAtual = window.location.href.split("#")[0];
+    const embedCode = `<iframe src="${urlAtual}" width="100%" height="780" style="border:1px solid #e2e8f0;border-radius:12px;" loading="lazy"></iframe>`;
+    document.getElementById("codigo-embed-site").value = embedCode;
+    document.getElementById("modal-incorporar").classList.remove("hidden");
+  });
+
+  document.getElementById("btn-copiar-embed").addEventListener("click", () => {
+    const ta = document.getElementById("codigo-embed-site");
+    ta.select();
+    navigator.clipboard.writeText(ta.value);
+    alert("Código de incorporação copiado!");
+  });
+
   // Menu Sanduíche Mobile / Tablet
   const btnMenuMobile = document.getElementById("btn-menu-mobile");
   if (btnMenuMobile) {
@@ -123,6 +145,7 @@ function bindEvents() {
   const btnNovoProgMobile = document.getElementById("btn-novo-programa-mobile");
   if (btnNovoProgMobile) {
     btnNovoProgMobile.addEventListener("click", () => {
+      if (state.usuario?.role === "visitante") return;
       alternarMenuMobile(false);
       document.getElementById("modal-programa").classList.remove("hidden");
     });
@@ -160,6 +183,7 @@ function bindEvents() {
   // Navegação por Abas (Desktop e Mobile)
   document.querySelectorAll(".nav-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (state.usuario?.role === "visitante" && btn.dataset.tab !== "painel") return;
       ativarAba(btn.dataset.tab);
       alternarMenuMobile(false);
     });
@@ -175,6 +199,7 @@ function bindEvents() {
   });
 
   document.getElementById("btn-novo-programa").addEventListener("click", () => {
+    if (state.usuario?.role === "visitante") return;
     document.getElementById("modal-programa").classList.remove("hidden");
   });
 
@@ -201,6 +226,18 @@ function bindEvents() {
       preco_kg: Number(document.getElementById("cat-preco").value)
     });
     e.target.reset();
+    await recarregarTudo();
+  });
+
+  document.getElementById("form-alterar-catalogo").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const id = document.getElementById("edit-cat-id").value;
+    await window.dbService.atualizarCatalogo(id, {
+      nome: document.getElementById("edit-cat-nome").value.trim(),
+      tipo_producao: document.getElementById("edit-cat-tipo").value,
+      preco_kg: Number(document.getElementById("edit-cat-preco").value)
+    });
+    fecharModais();
     await recarregarTudo();
   });
 
@@ -254,19 +291,23 @@ function bindEvents() {
     await recarregarTudo();
   });
 
-  document.getElementById("btn-excluir-produtor").addEventListener("click", async () => {
+  // Excluir Produtor (Caixa de diálogo Sim/Não)
+  document.getElementById("btn-excluir-produtor").addEventListener("click", () => {
     const prod = state.produtores.find((p) => p.id === state.produtorSelecionadoId);
     if (!prod) return;
-    if (
-      !confirm(
-        `Tem certeza que deseja excluir o produtor "${prod.nome}" e todos os itens/entregas vinculados?`
-      )
-    ) {
-      return;
-    }
+    document.getElementById("texto-confirmar-excluir-produtor").textContent =
+      `Você tem certeza de excluir o produtor "${prod.nome}"?`;
+    document.getElementById("modal-confirmar-excluir-produtor").classList.remove("hidden");
+  });
 
-    await window.dbService.excluirProdutor(prod.id);
+  document.getElementById("btn-nao-excluir-produtor").addEventListener("click", fecharModais);
+
+  document.getElementById("btn-sim-excluir-produtor").addEventListener("click", async () => {
+    const prodId = state.produtorSelecionadoId;
+    if (!prodId) return;
+    await window.dbService.excluirProdutor(prodId);
     state.produtorSelecionadoId = null;
+    fecharModais();
     document.getElementById("ficha-produtor-view").classList.add("hidden");
     document.getElementById("lista-produtores-view").classList.remove("hidden");
     await recarregarTudo();
@@ -276,6 +317,61 @@ function bindEvents() {
     state.produtorSelecionadoId = null;
     document.getElementById("ficha-produtor-view").classList.add("hidden");
     document.getElementById("lista-produtores-view").classList.remove("hidden");
+  });
+
+  // Modal Alterar Item do Projeto (Aumentar, Zerar ou Excluir)
+  document.getElementById("btn-confirmar-aumentar-item").addEventListener("click", async () => {
+    const item = state.itens.find((i) => i.id === state.itemEmAlteracaoId);
+    if (!item) return;
+    const novaQtd = Number(document.getElementById("alterar-item-nova-qtd").value);
+    if (!novaQtd || novaQtd <= Number(item.qtd_contratada)) {
+      alert(`Informe uma quantidade maior que a atual (${item.qtd_contratada} kg).`);
+      return;
+    }
+
+    const diffValor = (novaQtd - Number(item.qtd_contratada)) * Number(item.preco_unitario);
+    const totalProdutorAtual = state.itens
+      .filter((i) => i.produtor_id === item.produtor_id)
+      .reduce((acc, i) => acc + i.preco_unitario * i.qtd_contratada, 0);
+    const totalGeralAtual = state.itens.reduce(
+      (acc, i) => acc + i.preco_unitario * i.qtd_contratada,
+      0
+    );
+
+    if (totalProdutorAtual + diffValor > state.programaAtivo.teto_produtor + 0.01) {
+      alert(`Bloqueado! Ultrapassa o teto individual de ${fmtBRL(state.programaAtivo.teto_produtor)}.`);
+      return;
+    }
+    if (totalGeralAtual + diffValor > state.programaAtivo.teto_geral + 0.01) {
+      alert(`Bloqueado! Ultrapassa o teto geral de ${fmtBRL(state.programaAtivo.teto_geral)}.`);
+      return;
+    }
+
+    await window.dbService.atualizarItemProjeto(item.id, { qtd_contratada: novaQtd });
+    state.alteracaoPendente = true;
+    fecharModais();
+    await recarregarTudo();
+  });
+
+  document.getElementById("btn-zerar-item-entregue").addEventListener("click", async () => {
+    const item = state.itens.find((i) => i.id === state.itemEmAlteracaoId);
+    if (!item) return;
+    await window.dbService.atualizarItemProjeto(item.id, {
+      qtd_contratada: Number(item.qtd_entregue)
+    });
+    state.alteracaoPendente = true;
+    fecharModais();
+    alert("Saldo restante zerado! Quantidade mantida no valor já entregue.");
+    await recarregarTudo();
+  });
+
+  document.getElementById("btn-excluir-item-sem-entrega").addEventListener("click", async () => {
+    const item = state.itens.find((i) => i.id === state.itemEmAlteracaoId);
+    if (!item) return;
+    await window.dbService.removerItemProjeto(item.id);
+    state.alteracaoPendente = true;
+    fecharModais();
+    await recarregarTudo();
   });
 
   // Incluir Produto no Projeto
@@ -422,6 +518,38 @@ function bindEvents() {
     await recarregarTudo();
   });
 
+  // Alterar Entrega do Histórico
+  document.getElementById("form-alterar-entrega").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const entregaId = document.getElementById("edit-ent-id").value;
+    const novaData = document.getElementById("edit-ent-data").value;
+    const novaQtd = Number(document.getElementById("edit-ent-qtd").value);
+
+    const ent = state.entregas.find((x) => x.id === entregaId);
+    if (!ent) return;
+    const item = state.itens.find((i) => i.id === ent.item_id);
+    if (item) {
+      const maxPermitido = Number(item.qtd_contratada) - (Number(item.qtd_entregue) - Number(ent.qtd_entregue));
+      if (novaQtd > maxPermitido + 0.001) {
+        alert(`Quantidade excede o limite contratado disponível (${fmtKg(maxPermitido)}).`);
+        return;
+      }
+    }
+
+    await window.dbService.atualizarEntrega(entregaId, novaData, novaQtd);
+    fecharModais();
+    await recarregarTudo();
+  });
+
+  // NF Produtor [Mês]
+  document.getElementById("btn-abrir-nf-mes").addEventListener("click", abrirJanelaNfMes);
+  document.getElementById("btn-nf-fechar").addEventListener("click", fecharModais);
+  document.getElementById("btn-nf-imprimir").addEventListener("click", () => {
+    document.body.classList.add("printing-nf");
+    window.print();
+    setTimeout(() => document.body.classList.remove("printing-nf"), 300);
+  });
+
   // Salvar Alterações e Imprimir A4
   document.getElementById("btn-salvar-alteracoes").addEventListener("click", () => {
     state.alteracaoPendente = false;
@@ -466,6 +594,7 @@ function bindEvents() {
 
 function fecharModais() {
   document.querySelectorAll(".modal").forEach((m) => m.classList.add("hidden"));
+  document.body.classList.remove("printing-nf");
 }
 
 function atualizarPrecoCatalogoModal() {
@@ -493,25 +622,27 @@ async function iniciarSessao(usuario) {
   const isVisitante = usuario.role === "visitante";
   const isAdmin = usuario.role === "admin";
 
+  document.getElementById("barra-acoes-visitante").classList.toggle("hidden", !isVisitante);
   document.querySelectorAll(".auth-only").forEach((el) => el.classList.toggle("hidden", isVisitante));
-  document.querySelectorAll(".admin-only").forEach((el) => el.classList.toggle("hidden", !isAdmin));
+  document.querySelectorAll(".admin-only").forEach((el) => el.classList.toggle("hidden", !isAdmin || isVisitante));
 
   await carregarProgramas();
   ativarAba("painel");
 }
 
 function ativarAba(nomeAba) {
+  const destino = state.usuario?.role === "visitante" ? "painel" : nomeAba;
   ["painel", "produtores", "catalogo", "usuarios"].forEach((tab) => {
-    document.getElementById(`tab-${tab}`).classList.toggle("hidden", tab !== nomeAba);
+    document.getElementById(`tab-${tab}`).classList.toggle("hidden", tab !== destino);
   });
 
   document.querySelectorAll(".nav-tab").forEach((btn) => {
-    const ativa = btn.dataset.tab === nomeAba;
+    const ativa = btn.dataset.tab === destino;
     btn.classList.toggle("bg-teal-900", ativa);
     btn.classList.toggle("font-semibold", ativa);
   });
 
-  if (nomeAba === "usuarios") renderUsuarios();
+  if (destino === "usuarios") renderUsuarios();
 }
 
 async function carregarProgramas(selecionarId) {
@@ -812,7 +943,7 @@ window.abrirFichaProdutor = function (produtorId) {
             item.periodicidade || "outubro a abril"
           }</td>
           <td class="p-2.5 text-center no-print">
-            <button type="button" onclick="alterarItemProjeto('${item.id}')"
+            <button type="button" onclick="abrirAlterarItemProjeto('${item.id}')"
               class="text-xs font-semibold text-amber-700 hover:underline">
               Alterar Produto
             </button>
@@ -822,10 +953,28 @@ window.abrirFichaProdutor = function (produtorId) {
     })
     .join("");
 
-  // Histórico de Entregas do Produtor (Data, Produto, Quantidade)
+  // Histórico de Entregas do Produtor (Data, Produto, Quantidade, Alterar/Apagar)
   const entProd = state.entregas
     .filter((e) => e.produtor_id === prod.id)
     .sort((a, b) => String(b.data_entrega).localeCompare(String(a.data_entrega)));
+
+  // Popula seletor de meses para NF Produtor [Mês]
+  const mesesDisponiveis = Array.from(
+    new Set(entProd.map((e) => String(e.data_entrega).slice(0, 7)).filter(Boolean))
+  ).sort();
+  const selNfMes = document.getElementById("select-nf-mes");
+  if (mesesDisponiveis.length) {
+    selNfMes.innerHTML = mesesDisponiveis
+      .map((ym) => {
+        const [ano, mes] = ym.split("-");
+        return `<option value="${ym}">${mes}/${ano}</option>`;
+      })
+      .join("");
+  } else {
+    const atualYM = new Date().toISOString().slice(0, 7);
+    const [ano, mes] = atualYM.split("-");
+    selNfMes.innerHTML = `<option value="${atualYM}">${mes}/${ano}</option>`;
+  }
 
   document.getElementById(
     "contador-historico-entregas"
@@ -841,11 +990,17 @@ window.abrirFichaProdutor = function (produtorId) {
           <td class="p-2.5 text-right font-semibold text-emerald-700">${fmtKg(
             ent.qtd_entregue
           )}</td>
+          <td class="p-2.5 text-center space-x-2">
+            <button type="button" onclick="abrirAlterarEntrega('${ent.id}')"
+              class="text-xs font-semibold text-amber-700 hover:underline">Alterar</button>
+            <button type="button" onclick="apagarEntregaHistorico('${ent.id}')"
+              class="text-xs font-semibold text-rose-600 hover:underline">Apagar</button>
+          </td>
         </tr>
       `
         )
         .join("")
-    : `<tr><td colspan="3" class="p-4 text-center text-slate-400">Nenhuma entrega registrada até o momento.</td></tr>`;
+    : `<tr><td colspan="4" class="p-4 text-center text-slate-400">Nenhuma entrega registrada até o momento.</td></tr>`;
 
   // Gráficos Individuais
   renderChart(
@@ -873,43 +1028,112 @@ window.abrirFichaProdutor = function (produtorId) {
   );
 };
 
-window.alterarItemProjeto = async function (itemId) {
+window.abrirAlterarItemProjeto = function (itemId) {
   const item = state.itens.find((i) => i.id === itemId);
   if (!item) return;
+  state.itemEmAlteracaoId = item.id;
 
-  if (Number(item.qtd_entregue) > 0) {
-    const entrada = prompt(
-      `Produtor tem quantidade "${item.qtd_entregue} kg" já entregue de ${item.produto}.\nPor favor, digite o valor já entregue (${item.qtd_entregue}) para zerar o saldo restante deste produto:`
-    );
-    if (entrada === null) return;
-    if (Math.abs(Number(entrada) - Number(item.qtd_entregue)) > 0.01) {
-      alert(
-        `O valor digitado deve corresponder exatamente à quantidade já entregue (${item.qtd_entregue} kg).`
-      );
-      return;
-    }
+  const temEntrega = Number(item.qtd_entregue) > 0;
+  document.getElementById("info-alterar-item").innerHTML = temEntrega
+    ? `<p>Produtor tem quantidade "<strong>${item.qtd_entregue} kg</strong>" de <strong>${item.produto}</strong> já entregue.</p>
+       <p class="text-xs text-slate-500">Contratado atual: ${item.qtd_contratada} kg • Preço: ${fmtBRL(item.preco_unitario)}/kg</p>`
+    : `<p>Nenhuma quantidade entregue para <strong>${item.produto}</strong>.</p>
+       <p class="text-xs text-slate-500">Contratado atual: ${item.qtd_contratada} kg • Preço: ${fmtBRL(item.preco_unitario)}/kg</p>`;
 
-    await window.dbService.atualizarItemProjeto(item.id, {
-      qtd_contratada: Number(item.qtd_entregue)
-    });
-    state.alteracaoPendente = true;
-    alert(
-      "Produto zerado na quantidade já entregue! O saldo financeiro foi liberado para você clicar em '+ Novo Produto'."
-    );
-    await recarregarTudo();
-    return;
+  document.getElementById("acoes-item-com-entrega").classList.toggle("hidden", !temEntrega);
+  document.getElementById("acoes-item-sem-entrega").classList.toggle("hidden", temEntrega);
+  if (temEntrega) {
+    document.getElementById("alterar-item-nova-qtd").value = item.qtd_contratada;
   }
-
-  if (
-    confirm(
-      `Nenhuma entrega foi feita para "${item.produto}". Deseja remover este item para substituí-lo?`
-    )
-  ) {
-    await window.dbService.removerItemProjeto(item.id);
-    state.alteracaoPendente = true;
-    await recarregarTudo();
-  }
+  document.getElementById("modal-alterar-item").classList.remove("hidden");
 };
+
+window.abrirAlterarEntrega = function (entregaId) {
+  const ent = state.entregas.find((x) => x.id === entregaId);
+  if (!ent) return;
+  document.getElementById("edit-ent-id").value = ent.id;
+  document.getElementById("edit-ent-produto").value = ent.produto;
+  document.getElementById("edit-ent-data").value = String(ent.data_entrega).slice(0, 10);
+  document.getElementById("edit-ent-qtd").value = ent.qtd_entregue;
+  document.getElementById("modal-alterar-entrega").classList.remove("hidden");
+};
+
+window.apagarEntregaHistorico = async function (entregaId) {
+  if (!confirm("Deseja apagar este registro de entrega e estornar a quantidade do saldo?")) return;
+  await window.dbService.apagarEntrega(entregaId);
+  await recarregarTudo();
+};
+
+function abrirJanelaNfMes() {
+  const prod = state.produtores.find((p) => p.id === state.produtorSelecionadoId);
+  if (!prod) return;
+
+  const ym = document.getElementById("select-nf-mes").value;
+  const [anoStr, mesStr] = ym.split("-");
+  const ano = Number(anoStr);
+  const mesIdx = Number(mesStr) - 1;
+  const primeiroDia = `${anoStr}-${mesStr}-01`;
+  const ultimoDiaNum = new Date(ano, mesIdx + 1, 0).getDate();
+  const ultimoDiaStr = String(ultimoDiaNum).padStart(2, "0");
+  const ultimoDia = `${anoStr}-${mesStr}-${ultimoDiaStr}`;
+
+  const entregasMes = state.entregas.filter((e) => {
+    const d = String(e.data_entrega).slice(0, 10);
+    return e.produtor_id === prod.id && d >= primeiroDia && d <= ultimoDia;
+  });
+
+  // Agrupa por produto dentro do mês
+  const agrupado = {};
+  entregasMes.forEach((e) => {
+    const itemRef = state.itens.find((i) => i.id === e.item_id);
+    const precoUnit = itemRef
+      ? Number(itemRef.preco_unitario)
+      : Number(e.qtd_entregue) > 0
+      ? Number(e.valor_total) / Number(e.qtd_entregue)
+      : 0;
+    const chave = `${e.produto}__${precoUnit}`;
+    if (!agrupado[chave]) {
+      agrupado[chave] = {
+        produto: e.produto,
+        qtd: 0,
+        precoUnit,
+        valorTotal: 0
+      };
+    }
+    agrupado[chave].qtd += Number(e.qtd_entregue);
+    agrupado[chave].valorTotal += Number(e.qtd_entregue) * precoUnit;
+  });
+
+  const linhas = Object.values(agrupado);
+  const totalNf = linhas.reduce((acc, l) => acc + l.valorTotal, 0);
+
+  document.getElementById("nf-titulo-janela").textContent = `NF Produtor [${mesStr}/${anoStr}]`;
+  document.getElementById("nf-periodo-janela").textContent =
+    `Entregas de 01/${mesStr}/${anoStr} a ${ultimoDiaStr}/${mesStr}/${anoStr}`;
+  document.getElementById("nf-nome-produtor").textContent = prod.nome;
+
+  const tbody = document.getElementById("nf-tabela-itens");
+  tbody.innerHTML = linhas.length
+    ? linhas
+        .map(
+          (l) => `
+        <tr>
+          <td class="p-2 font-medium">${l.produto}</td>
+          <td class="p-2 text-right">${Number(l.qtd).toLocaleString("pt-BR", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+          })}</td>
+          <td class="p-2 text-right">${fmtBRL(l.precoUnit)}</td>
+          <td class="p-2 text-right font-semibold">${fmtBRL(l.valorTotal)}</td>
+        </tr>
+      `
+        )
+        .join("")
+    : `<tr><td colspan="4" class="p-3 text-center text-slate-400">Nenhuma entrega registrada neste mês.</td></tr>`;
+
+  document.getElementById("nf-valor-total").textContent = fmtBRL(totalNf);
+  document.getElementById("modal-nf-mes").classList.remove("hidden");
+}
 
 function renderCatalogo() {
   const tbody = document.getElementById("tabela-catalogo");
@@ -920,7 +1144,10 @@ function renderCatalogo() {
         <td class="p-2.5 font-medium">${c.nome}</td>
         <td class="p-2.5">${c.tipo_producao || "Convencional"}</td>
         <td class="p-2.5 text-right">${fmtBRL(c.preco_kg)}</td>
-        <td class="p-2.5 text-center">
+        <td class="p-2.5 text-center space-x-2">
+          <button type="button" onclick="abrirAlterarCatalogo('${
+            c.id
+          }')" class="text-xs font-semibold text-amber-700 hover:underline">Alterar</button>
           <button type="button" onclick="excluirCatalogo('${
             c.id
           }')" class="text-xs text-rose-600 hover:underline">Excluir</button>
@@ -930,6 +1157,16 @@ function renderCatalogo() {
     )
     .join("");
 }
+
+window.abrirAlterarCatalogo = function (id) {
+  const item = state.catalogo.find((c) => c.id === id);
+  if (!item) return;
+  document.getElementById("edit-cat-id").value = item.id;
+  document.getElementById("edit-cat-nome").value = item.nome;
+  document.getElementById("edit-cat-tipo").value = item.tipo_producao || "Convencional";
+  document.getElementById("edit-cat-preco").value = item.preco_kg;
+  document.getElementById("modal-alterar-catalogo").classList.remove("hidden");
+};
 
 window.excluirCatalogo = async function (id) {
   await window.dbService.removerCatalogo(id);
