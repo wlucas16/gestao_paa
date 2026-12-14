@@ -250,6 +250,18 @@ class DatabaseService {
     this._saveLocal(db);
   }
 
+  async atualizarCatalogo(id, campos) {
+    if (this.isSupabase) {
+      const { error } = await this.client.from("catalogo_produtos").update(campos).eq("id", id);
+      if (error) throw error;
+      return;
+    }
+    const db = this._getLocal();
+    const idx = db.catalogo.findIndex((c) => c.id === id);
+    if (idx >= 0) db.catalogo[idx] = { ...db.catalogo[idx], ...campos };
+    this._saveLocal(db);
+  }
+
   async removerCatalogo(id) {
     if (this.isSupabase) {
       await this.client.from("catalogo_produtos").delete().eq("id", id);
@@ -369,6 +381,63 @@ class DatabaseService {
         this._saveLocal(db);
       }
     }
+  }
+
+  async atualizarEntrega(entregaId, novaData, novaQtd) {
+    if (this.isSupabase) {
+      const { data: antiga } = await this.client.from("entregas").select("*").eq("id", entregaId).single();
+      if (!antiga) return;
+      const diff = Number(novaQtd) - Number(antiga.qtd_entregue);
+      const { data: itemAtual } = await this.client.from("projeto_itens").select("*").eq("id", antiga.item_id).single();
+      const novoValor = Number(novaQtd) * Number(itemAtual.preco_unitario);
+      await this.client.from("entregas").update({ data_entrega: novaData, qtd_entregue: Number(novaQtd), valor_total: novoValor }).eq("id", entregaId);
+      await this.client.from("projeto_itens").update({ qtd_entregue: Math.max(0, Number(itemAtual.qtd_entregue) + diff) }).eq("id", antiga.item_id);
+      return;
+    }
+
+    const db = this._getLocal();
+    const entIdx = db.entregas.findIndex((e) => e.id === entregaId);
+    if (entIdx < 0) return;
+    const antiga = db.entregas[entIdx];
+    const diff = Number(novaQtd) - Number(antiga.qtd_entregue);
+    const itemIdx = db.projeto_itens.findIndex((i) => i.id === antiga.item_id);
+    const preco = itemIdx >= 0 ? Number(db.projeto_itens[itemIdx].preco_unitario) : Number(antiga.valor_total) / (Number(antiga.qtd_entregue) || 1);
+
+    db.entregas[entIdx] = {
+      ...antiga,
+      data_entrega: novaData,
+      qtd_entregue: Number(novaQtd),
+      valor_total: Number(novaQtd) * preco
+    };
+
+    if (itemIdx >= 0) {
+      db.projeto_itens[itemIdx].qtd_entregue = Math.max(0, Number(db.projeto_itens[itemIdx].qtd_entregue) + diff);
+    }
+    this._saveLocal(db);
+  }
+
+  async apagarEntrega(entregaId) {
+    if (this.isSupabase) {
+      const { data: antiga } = await this.client.from("entregas").select("*").eq("id", entregaId).single();
+      if (!antiga) return;
+      const { data: itemAtual } = await this.client.from("projeto_itens").select("*").eq("id", antiga.item_id).single();
+      if (itemAtual) {
+        await this.client.from("projeto_itens").update({ qtd_entregue: Math.max(0, Number(itemAtual.qtd_entregue) - Number(antiga.qtd_entregue)) }).eq("id", antiga.item_id);
+      }
+      await this.client.from("entregas").delete().eq("id", entregaId);
+      return;
+    }
+
+    const db = this._getLocal();
+    const entIdx = db.entregas.findIndex((e) => e.id === entregaId);
+    if (entIdx < 0) return;
+    const antiga = db.entregas[entIdx];
+    const itemIdx = db.projeto_itens.findIndex((i) => i.id === antiga.item_id);
+    if (itemIdx >= 0) {
+      db.projeto_itens[itemIdx].qtd_entregue = Math.max(0, Number(db.projeto_itens[itemIdx].qtd_entregue) - Number(antiga.qtd_entregue));
+    }
+    db.entregas.splice(entIdx, 1);
+    this._saveLocal(db);
   }
 }
 
