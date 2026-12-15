@@ -35,12 +35,125 @@ const fmtDataBR = (iso) => {
 function abreviarProduto(nome) {
   if (!nome) return "";
   const mapaDireto = {
-    "mandioca descascada": "Mand. Desc.",
-    "alface crespa": "Alf. Crespa",
-    "abóbora cabotiá": "Abób. Cabotiá",
+    "abacate": "Abacate",
+    "abacaxi havaí/pérola": "Abac. Havaí/Pérola",
+    "abacaxi havai/perola": "Abac. Havaí/Pérola",
+
+    "abóbora cabotiã": "Abób. Cabotiã",
     "abobora cabotia": "Abób. Cabotiá",
-    "tomate cereja": "Tom. Cereja"
-  };
+    "abóbora moranga": "Abób. Moranga",
+    "abobora moranga": "Abób. Moranga",
+    "abóbora paulista": "Abób. Paulista",
+    "abobora paulista": "Abób. Paulista",
+    "abóbora italiana": "Abób. Italiana",
+    "abobora italiana": "Abób. Italiana",
+
+    "abobrinha verde brasileira/menina": "Abobr. Verde Bras./Menina",
+    "acelga": "Acelga",
+    "acerola": "Acerola",
+    "agrião": "Agrião",
+    "agriao": "Agrião",
+
+    "alface americana/crespa/lisa": "Alf. Amer./Crespa/Lisa",
+    "almeirão": "Almeirão",
+    "almeirao": "Almeirão",
+
+    "banana da terra": "Ban. da Terra",
+    "banana maçã": "Ban. Maçã",
+    "banana maca": "Ban. Maçã",
+    "banana nanica": "Ban. Nanica",
+    "banana prata": "Ban. Prata",
+
+    "batata doce": "Bat. Doce",
+    "berinjela": "Berinjela",
+    "beterraba": "Beterraba",
+    "brócolis": "Brócolis",
+    "brocolis": "Brócolis",
+    "cará": "Cará",
+    "cara": "Cará",
+    "caxi": "Caxi",
+    "cebola": "Cebola",
+    "cebolinha verde": "Cebolinha Verde",
+    "cenoura": "Cenoura",
+    "chicória": "Chicória",
+    "chicoria": "Chicória",
+    "chuchu": "Chuchu",
+    "coentro": "Coentro",
+
+    "couve-flor": "Couve-Flor",
+    "couve flor": "Couve-Flor",
+    "couve folha": "Couve Folha",
+    "espinafre": "Espinafre",
+
+    "goiaba vermelha/branca": "Goiaba Verm./Branca",
+    "inhame": "Inhame",
+    "jiló": "Jiló",
+    "jilo": "Jiló",
+
+    "laranja lima": "Laranja Lima",
+    "laranja pera": "Laranja Pera",
+    "limão rosa": "Limão Rosa",
+    "limao rosa": "Limão Rosa",
+    "limão taiti": "Limão Taiti",
+    "limao taiti": "Limão Taiti",
+
+    "mamão formosa": "Mamão Formosa",
+    "mamao formosa": "Mamão Formosa",
+    "mamão papaia": "Mamão Papaia",
+    "mamao papaia": "Mamão Papaia",
+
+    "mandioca raiz em casca": "Mand. Raiz c/Casca",
+    "manga haden/tommy": "Manga Haden/Tommy",
+    "maracujá": "Maracujá",
+    "maracuja": "Maracujá",
+    "maxixe": "Maxixe",
+    "melancia": "Melancia",
+    "melão caipira/espanhol": "Melão Caip./Espanhol",
+    "melao caipira/espanhol": "Melão Caip./Espanhol",
+
+    "milho verde em espiga com palha": "Milho Verde c/Palha",
+    "pepino comum/japonês": "Pepino Comum/Japonês",
+    "pepino comum/japones": "Pepino Comum/Japonês",
+    "pimentão verde": "Pimentão Verde",
+    "pimentao verde": "Pimentão Verde",
+    "quiabo": "Quiabo",
+    "rabanete": "Rabanete",
+    "repolho roxo": "Repolho Roxo",
+    "repolho verde": "Repolho Verde",
+    "rúcula": "Rúcula",
+    "rucula": "Rúcula",
+    "salsa": "Salsa",
+
+    "tangerina morgote/ponkan": "Tangerina Morgote/Ponkan",
+    "tomate cereja": "Tom. Cereja",
+    "tomate salada": "Tom. Salada",
+    "vagem": "Vagem",
+
+    "bebida láctea": "Beb. Láctea",
+    "bebida lactea": "Beb. Láctea",
+    "bolacha enriquecida": "Bol. Enriquecida",
+    "bolacha tipo rosquinha": "Bol. Rosquinha",
+    "bolacha de polvilho": "Bol. Polvilho",
+
+    "doce de abóbora": "Doce Abóbora",
+    "doce de abobora": "Doce Abóbora",
+    "doce de frutas (demais frutas)": "Doce de Frutas",
+    "doce de leite": "Doce de Leite",
+
+    "mandioca descascada": "Mand. Desc.",
+    "mel de abelha": "Mel de Abelha",
+
+    "pão de hot dog": "Pão Hot Dog",
+    "pao de hot dog": "Pão Hot Dog",
+    "pão de trigo": "Pão de Trigo",
+    "pao de trigo": "Pão de Trigo",
+    "pão enriquecido": "Pão Enriquecido",
+    "pao enriquecido": "Pão Enriquecido",
+    "pão integral": "Pão Integral",
+    "pao integral": "Pão Integral",
+
+    "rapadura pura de cana": "Rapadura de Cana"
+};
   const chave = nome.trim().toLowerCase();
   if (mapaDireto[chave]) return mapaDireto[chave];
   if (nome.length <= 14) return nome;
