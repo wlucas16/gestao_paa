@@ -169,8 +169,8 @@ function abreviarProduto(nome) {
 
 document.addEventListener("DOMContentLoaded", () => {
   const badge = document.getElementById("badge-conexao");
-  if (window.dbService && window.dbService.isSupabase) {
-    badge.textContent = "Conectado ao Supabase";
+  if (window.dbService && window.dbService.isApi) {
+    badge.textContent = "API Render configurada";
     badge.className =
       "inline-block text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800";
   }
@@ -196,6 +196,7 @@ function alternarMenuMobile(forcarEstado) {
 function sairDoSistema() {
   alternarMenuMobile(false);
   state.usuario = null;
+  if (window.dbService) window.dbService.logout();
   state.produtorSelecionadoId = null;
   document.getElementById("app-principal").classList.add("hidden");
   document.getElementById("tela-login").classList.remove("hidden");
@@ -204,8 +205,7 @@ function sairDoSistema() {
 function bindEvents() {
   // Login & Visitante
   document.getElementById("btn-preencher-demo").addEventListener("click", () => {
-    document.getElementById("login-email").value = window.APP_CONFIG.ADMIN_DEMO.email;
-    document.getElementById("login-senha").value = window.APP_CONFIG.ADMIN_DEMO.senha;
+    alert("O acesso inicial é definido pelas variáveis ADMIN_EMAIL e ADMIN_PASSWORD no Render.");
   });
 
   document.getElementById("form-login").addEventListener("submit", async (e) => {
@@ -221,7 +221,7 @@ function bindEvents() {
   });
 
   document.getElementById("btn-modo-visitante").addEventListener("click", () => {
-    iniciarSessao({ nome: "Visitante", role: "visitante" });
+    alert("O acesso público foi desativado para proteger CPF, dados bancários e informações dos produtores.");
   });
 
   document.querySelectorAll(".btn-sair-acao").forEach((btn) => {
@@ -272,15 +272,8 @@ function bindEvents() {
   document.getElementById("btn-gerar-recuperacao").addEventListener("click", async () => {
     try {
       const email = document.getElementById("rec-email").value.trim();
-      const { user, novaSenha } = await window.dbService.gerarRecuperacaoSenha(email);
-      const msg =
-        `Olá, ${user.nome}!\n\n` +
-        `Sua solicitação de recuperação de acesso ao Sistema de Gestão PAA foi atendida.\n\n` +
-        `E-mail: ${user.email}\n` +
-        `Senha Provisória: ${novaSenha}\n\n` +
-        `Acesse o portal e utilize estas credenciais para entrar novamente.`;
-      document.getElementById("texto-recuperacao").value = msg;
-      document.getElementById("box-texto-recuperacao").classList.remove("hidden");
+      if (!email) throw new Error("Informe seu e-mail cadastrado.");
+      await window.dbService.gerarRecuperacaoSenha(email);
     } catch (err) {
       alert(err.message);
     }
@@ -1325,3 +1318,4 @@ function renderChart(canvasId, type, labels, data, label, color) {
     options: { responsive: true, maintainAspectRatio: false }
   });
 }
+
